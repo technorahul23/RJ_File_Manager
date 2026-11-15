@@ -438,7 +438,8 @@ object ReadSamples {
     /**
      * A Word 97-2003 (.doc) file, byte by byte: no library here can write one from nothing.
      * It holds the smallest set of parts Word's format needs: the file header with where
-     * things are, the text, one style ("Normal"), an empty font list and the list of text pieces.
+     * things are, the text, one style ("Normal"), an empty font list, one section and the list
+     * of text pieces.
      */
     fun doc(lines: List<String>): ByteArray {
         val text = (lines.joinToString("\r") + "\r").toByteArray(Charsets.ISO_8859_1)
@@ -475,6 +476,20 @@ object ReadSamples {
         val settingsAt = at
         val settingsSize = 600
         at += settingsSize
+        // One section covering all the text, with default page settings.
+        val sectionsAt = at
+        le32(table, at, 0)
+        le32(table, at + 4, text.size)
+        le32(table, at + 10, -1)
+        val sectionsSize = 20
+        at += sectionsSize
+        // Where the list of character formatting is: one page of it, at 512-byte page 4 of the main stream.
+        val runsAt = at
+        le32(table, at, textAt)
+        le32(table, at + 4, textAt + text.size)
+        le32(table, at + 8, RUNS_PAGE)
+        val runsSize = 12
+        at += runsSize
         val piecesAt = at
         table[at] = 2
         le32(table, at + 1, 16)
@@ -505,10 +520,17 @@ object ReadSamples {
         }
         place(0, styleSheetAt, styleSheetSize)
         place(1, styleSheetAt, styleSheetSize)
+        place(6, sectionsAt, sectionsSize)
+        place(12, runsAt, runsSize)
         place(15, fontsAt, 4)
         place(31, settingsAt, settingsSize)
         place(33, piecesAt, piecesSize)
         text.copyInto(main, textAt)
+        // The page of character formatting: one run covering all the text, with no formatting of its own.
+        val runs = RUNS_PAGE * 512
+        le32(main, runs, textAt)
+        le32(main, runs + 4, textAt + text.size)
+        main[runs + 511] = 1
 
         POIFSFileSystem().use { fs ->
             fs.root.createDocument("WordDocument", ByteArrayInputStream(main))
@@ -516,6 +538,8 @@ object ReadSamples {
             return ByteArrayOutputStream().also { fs.writeFilesystem(it) }.toByteArray()
         }
     }
+
+    private const val RUNS_PAGE = 4
 
     private fun rtf(lines: List<String>): String =
         "{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0 Arial;}}\\f0\\fs24 " + lines.joinToString("\\par\n") + "\\par}"

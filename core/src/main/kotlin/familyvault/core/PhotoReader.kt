@@ -91,16 +91,16 @@ class PhotoReader(private val ocr: Ocr) {
         var best = Best(ocr.englishThenHindi(turned(picture, upright), MIN_WORDS), 0, false)
         // Turned the wrong way, with no rotation note: try the other three directions.
         for (extra in TURNS) {
-            if (best.result.words >= MIN_WORDS) break
+            if (best.result.solidWords >= MIN_WORDS) break
             val result = ocr.english(turned(picture, upright + extra))
-            if (result.words > best.result.words) best = Best(result, extra, false)
+            if (Ocr.better(best.result, result) === result) best = Best(result, extra, false)
         }
         // Small print: try the full picture in the best direction, when the first read was scaled down.
         val fullSample = sampleAtMost(longSide, FULL_LONG_SIDE_CAP)
-        if (best.result.words < MIN_WORDS && fullSample < sample) {
+        if (best.result.solidWords < MIN_WORDS && fullSample < sample) {
             val full = Pictures.decode(file, fullSample) ?: return@heavy best
             val result = ocr.englishThenHindi(turned(full, upright + best.turned), MIN_WORDS)
-            if (result.words > best.result.words) best = Best(result, best.turned, true)
+            if (Ocr.better(best.result, result) === result) best = Best(result, best.turned, true)
         }
         best
     }

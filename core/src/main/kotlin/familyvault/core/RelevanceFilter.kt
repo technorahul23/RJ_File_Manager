@@ -83,20 +83,20 @@ class RelevanceFilter(private val ocr: Ocr) {
                     ?: return@heavy Decision(Reason.UNREADABLE, duplicate)
                 val upright = facts.rotation
                 val first = ocr.englishThenHindi(Pictures.rotate(picture, upright), MIN_WORDS)
-                if (first.words >= MIN_WORDS) return@heavy Decision(Reason.HAS_TEXT, duplicate, first.words, first.text)
+                if (first.solidWords >= MIN_WORDS) return@heavy Decision(Reason.HAS_TEXT, duplicate, first.words, first.text)
                 // Stored sideways without a rotation note? Try the other three directions on the
                 // same picture, English only, before calling it a photo without text.
                 var best = first
                 var turned = 0
                 for (extra in TURNS) {
-                    if (best.words >= MIN_WORDS) break
+                    if (best.solidWords >= MIN_WORDS) break
                     val result = ocr.english(Pictures.rotate(picture, (upright + extra) % 360))
-                    if (result.words > best.words) {
+                    if (Ocr.better(best, result) === result) {
                         best = result
                         turned = extra
                     }
                 }
-                val reason = if (best.words >= MIN_WORDS) Reason.HAS_TEXT else Reason.NO_TEXT
+                val reason = if (best.solidWords >= MIN_WORDS) Reason.HAS_TEXT else Reason.NO_TEXT
                 Decision(reason, duplicate, best.words, best.text, if (reason == Reason.HAS_TEXT) turned else 0)
             }
         } catch (e: Exception) {
