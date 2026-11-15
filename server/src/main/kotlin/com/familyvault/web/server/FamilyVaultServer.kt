@@ -65,6 +65,8 @@ class ServerContext(
             SelfTestResult("webPages", found == 1L, found, 1)
         },
         CoreSelfTests.javaVersion(),
+        familyvault.core.CoreChecks.copiedRules(),
+        familyvault.core.CoreChecks.windowsKeys(),
     )
 
     companion object {

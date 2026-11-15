@@ -118,6 +118,56 @@ finishes", 50-row paging.
 The checks build synthetic PDFs with PdfBox-Android and `PDType1Font`: on the JVM use PDFBox 3
 (`new PDType1Font(Standard14Fonts.FontName.HELVETICA)`).
 
+## Port status
+
+Updated by Prompt 2 (core module, package `familyvault.core`, from Android `main` at `ae75b70`).
+**Done** = in `core`, header names the source and every change. **Partly** = only the named
+parts so far. **Later** = not started; the prompt that brings it is named.
+
+| File | Status | What is in `core` / why not yet |
+|---|---|---|
+| `BookCheck.kt` | **Done** (Prompt 2) | unchanged |
+| `Categories.kt` | **Done** (Prompt 2) | `Grouper.OTHER`/`UNSORTED` → `Folders` |
+| `ReadModel.kt` | **Done** (Prompt 2) | unchanged |
+| `SearchWords.kt` | **Done** (Prompt 2) | unchanged |
+| `FolderScanner.kt` | **Done** (Prompt 2) | unchanged; new extensions in a later commit |
+| `Paging.kt` | **Done** (Prompt 2) | unchanged |
+| `PdfScratch.kt` | **Done** (Prompt 2) | `org.apache.pdfbox.io` |
+| `Classifier.kt` | **Done** (Prompt 2) | `AppContext`, `Folders` |
+| `VaultLists.kt` | **Done** (Prompt 2) | `AppContext`, `Folders` |
+| `Members.kt` | **Done** (Prompt 2) | `AppContext`, `java.util.Base64` |
+| `SealedStore.kt` | **Done** (Prompt 2) | `java.util.Base64`; atomic replace on Windows (`File.replaceFrom`) |
+| `KeyRing.kt` (incl. `RecoverableBox`) | **Done** (Prompt 2) | `DpapiBox` for `KeystoreBox`; atomic replace |
+| `VaultFiles.kt` | **Done** (Prompt 2) | `SaveJob.forApp` takes the destination folder and read records; no share inbox |
+| `Originals.kt` | **Done** (Prompt 2) | `forApp` takes the `SaveJob` |
+| `VaultChanges.kt` | **Done** (Prompt 2) | `forApp` takes the `SaveJob` and a rules-changed hook |
+| `PdfPasswords.kt` | **Done** (Prompt 2) | PDFBox 3 `Loader`; atomic replace |
+| `UnlockedCopies.kt` | **Done** (Prompt 2) | PDFBox 3 `Loader`; atomic replace when re-sealing |
+| `PdfUnlock.kt` | **Done** (Prompt 2) | PDFBox 3 |
+| `SheetReader.kt` | **Done** (Prompt 2) | kxml2 `KXmlParser` |
+| `Actions.kt` | **Done** (Prompt 2) | string keys and a lookup function instead of `R.string`/`getString` |
+| `KeystoreBox.kt` | **Done** (Prompt 2) | `SecretBox` copied (`SecretBox.kt`); `KeystoreBox` replaced by `DpapiBox.kt` |
+| `Grouping.kt` | **Done** (Prompt 2) | all but `EmbeddingModel`/`GemmaTextEmbedder` (optional ONNX embedder, Prompt 6); `TextEmbedder` kept |
+| `Duplicates.kt` | **Partly** (Prompt 2) | `PhotoPrint` compare helpers, `TextPrint`, `FilePrint`, both stores, keep suggestion, grouping, last-copy check. **Prompt 5:** `PhotoPrint.of/hashOf` on `BufferedImage`, folder walk, removal to the Holding area |
+| `VaultSettings.kt` | **Partly** (Prompt 2) | `encryptedCategories`, `lastBackupAt`, `lastBackupPath`, `DEFAULT_ENCRYPTED`, `encryptedIn`; the rest with the code that uses it |
+| `PdfReader.kt` | **Partly** (Prompt 2) | only `PdfReader.words` (used by `Classifier`). **Prompt 3:** the reader |
+| `Ocr.kt` | **Partly** (Prompt 2) | only `Ocr.wordCount` (used by `SheetReader`). **Prompt 3:** Tess4J |
+| `VaultBackup.kt` | **Later** (Prompt 4) | reads the search database (`SearchIndex`), which is not ported yet |
+| `DocumentReader.kt`, `FilterJob.kt`, `PhotoReader.kt`, `RelevanceFilter.kt` | **Later** (Prompt 3) | as planned below |
+| `SearchIndex.kt`, `Jobs.kt`, `HeavyLane.kt` | **Later** (Prompt 4+) | as planned below |
+| `Cas.kt`, `MoneySamples.kt`, `LabValues.kt`, `MedicalSamples.kt`, `Money.kt`, `Medical.kt`, `Reminders.kt` | **Later** | with the Money, Medical and Reminders modules |
+| Tier D files, `Gemma.kt` | **Not reused** | Android only |
+
+### Self-tests ported to JUnit (Prompt 2)
+
+`core/src/test/kotlin/familyvault/core/`, each test names its Android source in a comment:
+sorting (statement, advert, blank form, unclear → AI, correction → rule, identifiers sealed,
+paging), saving and keys (FVT1, keys wrapped twice, save and check, unlock after the keys are
+lost, dead DPAPI key set aside), finding files (scanner), book signs, password check, damaged
+password file, Hindi sound-alike keys, grouping (pharmacy receipts), duplicates (last copy,
+keep order, limits, text print), one name per action. Checks that need the reader, search
+index, settings screens or Android come with those parts.
+
 ## Order of porting
 
 1. Prompt 2: tier A (except `DocumentReader`), then tier B (except `FilterJob`), then the pure

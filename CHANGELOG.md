@@ -4,6 +4,17 @@ Version numbers are `1.0.<GitHub run number>`.
 
 ## Unreleased
 
+### Added — reusable core from the Android app (Prompt 2)
+- `core` now holds the Family Vault logic copied from the Android app (commit `ae75b70`),
+  package `familyvault.core`: the sorting rules, members and identifiers, sealed stores, key
+  ring with recovery passphrase, encrypted vault files (FVT1), originals and recovery, password
+  PDFs, spreadsheet reader, book check, search words, folder scanner, grouping, and the pure
+  parts of the duplicate finder. Each copied file names its source and every change.
+- `DpapiBox`: keys protected by Windows DPAPI in place of the Android Keystore; a key that can
+  no longer open is set aside under a new name, never deleted.
+- 23 checks from the Android self-tests now run as JUnit tests with synthetic files only.
+- Libraries: org.json, PDFBox 3, JExcelApi (without its old log4j), kxml2, JNA.
+
 ### Added — project skeleton (Prompt 1)
 - Gradle project with four parts: `core` (plain Kotlin), `server` (Ktor web server),
   `web` (React screens), `app` (launcher). Every library version is pinned in

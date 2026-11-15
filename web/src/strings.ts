@@ -53,6 +53,8 @@ export const en = {
   check_noInternetLibraries: 'Internet libraries found (should be none)',
   check_webPages: 'Screens are included',
   check_javaVersion: 'Java version',
+  check_copiedRules: 'Sorting rules from the phone app work',
+  check_windowsKeys: 'Windows key protection works',
   check_unknown: 'Other check',
 
   notFoundTitle: 'Page not found',
