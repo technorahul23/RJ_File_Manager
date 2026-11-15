@@ -1,9 +1,9 @@
 name: Build
 
+# Every push builds once. (No separate pull_request trigger: the push build's result already
+# shows on the pull request, and a second identical run would double the stored installers.)
 on:
   push:
-  pull_request:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -83,7 +83,10 @@ jobs:
           name: FamilyVault-1.0.${{ github.run_number }}-installer
           path: app/build/installer/*.exe
           if-no-files-found: error
-          retention-days: 30
+          # The installer is already compressed; kept 7 days to stay well inside the
+          # account's storage limit (500 MB on a free private account).
+          compression-level: 0
+          retention-days: 7
 
       - name: Upload test reports (only when something failed)
         if: failure()
@@ -93,4 +96,4 @@ jobs:
           path: |
             */build/reports/tests/
             */build/test-results/
-          retention-days: 7
+          retention-days: 3

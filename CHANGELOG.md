@@ -26,3 +26,4 @@ Version numbers are `1.0.<GitHub run number>`.
   (c) while the app runs, a guard refuses every outside name lookup and Windows' connection
   table shows no connection to another computer.
 - The packaged app's own Java leaves out Java's built-in web client entirely.
+- CI runs once per push and keeps installers for 7 days, so stored downloads stay small.
