@@ -1,5 +1,7 @@
 // Copied from Family Vault vault/src/main/java/com/familyvault/app/ReadModel.kt at commit ae75b70;
-// changes: package name only.
+// changes: package name. Prompt 3 (the PC reader) added: the new file types in DocType and their
+// extensions; ReadStatus.UNREADABLE; the picture facts, real type and "wrong extension" mark in
+// ReadTally (saved in its JSON only); the "unreadable" count in TypeSummary. Nothing else changed.
 package familyvault.core
 
 import org.json.JSONObject
@@ -11,10 +13,29 @@ enum class DocType(val label: String, val unit: String) {
     PHOTO("Photo", "photos"),
     XLSX("Excel (.xlsx)", "sheets"),
     XLS("Excel (.xls)", "sheets"),
-    CSV("CSV", "sheets");
+    CSV("CSV", "sheets"),
+
+    // PC reader (Prompt 3). A Word, text or mail file is read in one go; its page count comes
+    // from the file's own record (1 when it has none).
+    ODS("OpenDocument sheet (.ods)", "sheets"),
+    DOCX("Word (.docx)", "pages"),
+    DOC("Word (.doc)", "pages"),
+    ODT("OpenDocument text (.odt)", "pages"),
+    RTF("Rich text (.rtf)", "pages"),
+    PPTX("PowerPoint (.pptx)", "slides"),
+    PPT("PowerPoint (.ppt)", "slides"),
+    ODP("OpenDocument slides (.odp)", "slides"),
+    TXT("Text", "files"),
+    HTML("Web page", "files"),
+    EML("Mail (.eml)", "messages"),
+    MSG("Mail (.msg)", "messages"),
+    /** Only listed, never unpacked: one "unit" is the list of what is inside. */
+    ZIP("Zip", "lists"),
+    /** A type this app cannot read (or could not tell). */
+    OTHER("Other", "files");
 
     companion object {
-        private val PHOTO_EXTENSIONS = setOf("jpg", "jpeg", "png", "webp", "heic", "heif")
+        private val PHOTO_EXTENSIONS = setOf("jpg", "jpeg", "png", "webp", "heic", "heif", "tif", "tiff", "bmp")
 
         /** By extension. GIFs are never documents, so they have no type. */
         fun of(path: String): DocType? = when (path.substringAfterLast('.', "").lowercase()) {
@@ -23,6 +44,19 @@ enum class DocType(val label: String, val unit: String) {
             "xlsx" -> XLSX
             "xls" -> XLS
             "csv" -> CSV
+            "ods" -> ODS
+            "docx", "docm", "dotx" -> DOCX
+            "doc", "dot" -> DOC
+            "odt" -> ODT
+            "rtf" -> RTF
+            "pptx", "pptm", "ppsx" -> PPTX
+            "ppt", "pps" -> PPT
+            "odp" -> ODP
+            "txt", "text", "log", "md" -> TXT
+            "htm", "html", "xhtml" -> HTML
+            "eml" -> EML
+            "msg" -> MSG
+            "zip" -> ZIP
             else -> null
         }
     }
@@ -50,7 +84,9 @@ enum class ReadStatus(val label: String) {
      */
     ASK_LONG("waiting for your answer"),
     /** The owner answered "Skip as not needed" for a long PDF: not read further, not listed again. */
-    NOT_NEEDED("skipped as not needed");
+    NOT_NEEDED("skipped as not needed"),
+    /** PC: a type this app cannot read (unknown, or for example HEIC). Listed to check and for the junk finder. */
+    UNREADABLE("cannot be read by this app");
 
     val toCheck: Boolean get() = this != READ && this != GONE && this != NOT_NEEDED
 
@@ -103,6 +139,18 @@ class ReadTally {
      * document carried on part-way; one saved by an older build lacks it and is checked again.
      */
     var bookChecked = false
+    /**
+     * PC (Prompt 3), for the keep rules and the junk finder. Pictures: size in pixels, dots per
+     * inch (0 when the file does not say) and the EXIF date (ms since 1970, 0 when none).
+     * [detected] is the real type from the file's bytes; [wrongExtension] when the name says
+     * another type.
+     */
+    var width = 0
+    var height = 0
+    var dpi = 0
+    var takenAt = 0L
+    var detected = ""
+    var wrongExtension = false
 
     fun toJson(): JSONObject = JSONObject()
         .put("units", units).put("unitsRead", unitsRead).put("textPages", textPages).put("ocrPages", ocrPages)
@@ -110,6 +158,8 @@ class ReadTally {
         .put("fullResolution", fullResolution).put("rows", rows).put("words", words).put("ms", ms).put("format", format)
         .put("layerPages", layerPages).put("scannedPages", scannedPages).put("unlock", unlock).put("copySaved", copySaved).put("textMs", textMs).put("ocrMs", ocrMs).put("hindiRuns", hindiRuns).put("retries", retries)
         .put("bookChecked", bookChecked)
+        .put("width", width).put("height", height).put("dpi", dpi).put("takenAt", takenAt)
+        .put("detected", detected).put("wrongExtension", wrongExtension)
 
     val unlocked: Boolean get() = unlock == ENTERED || unlock == REUSED
 
@@ -158,6 +208,12 @@ class ReadTally {
             hindiRuns = o.optInt("hindiRuns")
             retries = o.optInt("retries")
             bookChecked = o.optBoolean("bookChecked")
+            width = o.optInt("width")
+            height = o.optInt("height")
+            dpi = o.optInt("dpi")
+            takenAt = o.optLong("takenAt")
+            detected = o.optString("detected")
+            wrongExtension = o.optBoolean("wrongExtension")
         }
     }
 }
@@ -300,6 +356,9 @@ class TypeSummary(val type: DocType) {
     /** Long PDFs waiting for the owner's answer, and those the owner skipped as not needed. */
     var askLong = 0
     var notNeeded = 0
+    /** PC: files of a type this app cannot read, and files whose name says another type. */
+    var unreadable = 0
+    var wrongExtension = 0
     /** Password PDFs: opened with a password typed for them, with one reused, and copies saved. */
     var unlockedEntered = 0
     var unlockedReused = 0
@@ -336,8 +395,10 @@ class TypeSummary(val type: DocType) {
                 notNeeded++
                 pagesSaved += (t.units - t.unitsRead).coerceAtLeast(0)
             }
+            ReadStatus.UNREADABLE -> unreadable++
             else -> Unit
         }
+        if (t.wrongExtension) wrongExtension++
         if (t.format.isNotEmpty()) formats[t.format] = (formats[t.format] ?: 0) + 1
         when (t.unlock) {
             ReadTally.ENTERED -> unlockedEntered++

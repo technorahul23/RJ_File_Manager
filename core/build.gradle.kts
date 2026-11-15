@@ -21,6 +21,31 @@ dependencies {
     // Windows DPAPI for DpapiBox (replaces the Android Keystore).
     implementation(libs.jna.platform)
 
+    // --- The reader (Prompt 3) ---
+    // Tika: the real file type from the bytes, and the text of Word (doc, docx), RTF, HTML,
+    // TXT and mail (EML, MSG). Only the parser modules for those types are included.
+    implementation(libs.tika.core)
+    implementation(libs.tika.parser.microsoft) {
+        // Access databases and Outlook PST archives are not in the spec's list of types.
+        exclude(group = "com.healthmarketscience.jackcess")
+        exclude(group = "com.pff", module = "java-libpst")
+    }
+    implementation(libs.tika.parser.mail)
+    // POI: slides (ppt, pptx), and the synthetic sample files for the tests and Diagnostics.
+    implementation(libs.poi)
+    implementation(libs.poi.ooxml)
+    implementation(libs.poi.scratchpad)
+    // Tesseract (English and Hindi data are in src/main/resources/tessdata). Tess4J's own PDF
+    // helpers are not used: pages are drawn with the PDFBox version pinned above.
+    implementation(libs.tess4j) {
+        exclude(group = "org.apache.pdfbox")
+    }
+    // Image formats beyond Java's own (WebP, more JPEG and TIFF kinds), and EXIF.
+    implementation(libs.imageio.jpeg)
+    implementation(libs.imageio.tiff)
+    implementation(libs.imageio.webp)
+    implementation(libs.metadata.extractor)
+
     testImplementation(kotlin("test"))
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)
