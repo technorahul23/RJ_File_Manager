@@ -1,5 +1,6 @@
 // Copied from Family Vault vault/src/main/java/com/familyvault/app/PdfPasswords.kt at commit ae75b70;
-// changes: see the PR; shims only (AppContext, java.util.Base64, DpapiBox, PDFBox 3, kxml2, Folders).
+// changes: package name; android Context -> AppContext; PdfBox-Android -> PDFBox 3 (Loader.loadPDF
+// with PdfScratch streamCache); temp.renameTo(file) -> file.replaceFrom(temp).
 package familyvault.core
 
 import org.apache.pdfbox.Loader
@@ -139,7 +140,7 @@ class PdfPasswords(private val file: File, private val box: SecretBox) {
             it.write(box.seal(state.toString().toByteArray(Charsets.UTF_8)))
             it.fd.sync()
         }
-        temp.renameTo(file)
+        file.replaceFrom(temp)
     } catch (e: Exception) {
         false
     }

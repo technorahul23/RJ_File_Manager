@@ -1,5 +1,7 @@
 // Copied from Family Vault vault/src/main/java/com/familyvault/app/UnlockedCopies.kt at commit ae75b70;
-// changes: see the PR; shims only (AppContext, java.util.Base64, DpapiBox, PDFBox 3, kxml2, Folders).
+// changes: package name; android Context -> AppContext; PdfBox-Android -> PDFBox 3
+// (Loader.loadPDF(RandomAccessReadBuffer)); temp.renameTo(target) -> target.replaceFrom(temp) when
+// re-sealing.
 package familyvault.core
 
 import org.apache.pdfbox.Loader
@@ -158,7 +160,7 @@ class UnlockedCopies(private val dir: File, private val box: SecretBox) {
                         sha.update(buffer, 0, n)
                     }
                 }
-                if (sha.digest().toHex() != copy.sha256 || !temp.renameTo(target)) throw IOException("the copy did not read back")
+                if (sha.digest().toHex() != copy.sha256 || !target.replaceFrom(temp)) throw IOException("the copy did not read back")
                 done++
             } catch (e: Exception) {
                 // The old copy stays exactly as it was; only this attempt's own file is removed.

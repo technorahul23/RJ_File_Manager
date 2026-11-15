@@ -1,5 +1,6 @@
 // Copied from Family Vault vault/src/main/java/com/familyvault/app/Originals.kt at commit ae75b70;
-// changes: see the PR; shims only (AppContext, java.util.Base64, DpapiBox, PDFBox 3, kxml2, Folders).
+// changes: package name; android Context -> AppContext; Originals.forApp and Recovery.forApp take
+// the SaveJob as a parameter; Recovery.forApp takes the later Medical/Money stores as a parameter.
 package familyvault.core
 
 import java.io.File

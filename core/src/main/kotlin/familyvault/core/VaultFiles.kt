@@ -1,5 +1,7 @@
 // Copied from Family Vault vault/src/main/java/com/familyvault/app/VaultFiles.kt at commit ae75b70;
-// changes: see the PR; shims only (AppContext, java.util.Base64, DpapiBox, PDFBox 3, kxml2, Folders).
+// changes: package name; android Context -> AppContext; KeystoreBox -> DpapiBox;
+// Grouper.OTHER/UNSORTED -> Folders; SaveJob.forApp takes the destination folder and read records
+// as parameters (were FolderSources and FilterJob) and has no share inbox (was SharedInbox).
 package familyvault.core
 
 import org.json.JSONObject

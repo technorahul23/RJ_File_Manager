@@ -47,5 +47,11 @@ class VaultSettings(context: AppContext, prefsName: String = PREFS) {
         private const val KEY_LAST_BACKUP_PATH = "lastBackupPath"
 
         val DEFAULT_ENCRYPTED = setOf("Identity", "Medical", "Tax", "Bank Statements", "Demat & Investments")
+
+        /** True when [categoryLabel]'s top-level category is in [tops]. Unknown kinds count as encrypted. */
+        fun encryptedIn(tops: Set<String>, categoryLabel: String?): Boolean {
+            val c = categoryLabel?.let { Categories.byLabel(it) } ?: return true
+            return c.path.substringBefore('/') in tops
+        }
     }
 }

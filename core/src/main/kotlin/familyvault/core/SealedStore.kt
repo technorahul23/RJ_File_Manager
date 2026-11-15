@@ -1,5 +1,6 @@
 // Copied from Family Vault vault/src/main/java/com/familyvault/app/SealedStore.kt at commit ae75b70;
-// changes: see the PR; shims only (AppContext, java.util.Base64, DpapiBox, PDFBox 3, kxml2, Folders).
+// changes: package name; android.util.Base64 -> java.util.Base64; temp.renameTo(file) ->
+// file.replaceFrom(temp) where a file is replaced (Windows rename does not replace).
 package familyvault.core
 
 import java.util.Base64
@@ -55,7 +56,7 @@ class SealedJson(private val file: File, private val box: SecretBox) {
                 it.write(box.seal(state.toString().toByteArray(Charsets.UTF_8)))
                 it.fd.sync()
             }
-            temp.renameTo(file)
+            file.replaceFrom(temp)
         } catch (e: Exception) {
             false
         }
@@ -119,7 +120,7 @@ class SealedLog(
                 it.fd.sync()
             }
             // Replaced only by a key file that opens to the same key.
-            box.open(temp.readBytes()).contentEquals(key) && temp.renameTo(keyFile)
+            box.open(temp.readBytes()).contentEquals(key) && keyFile.replaceFrom(temp)
         } catch (e: Exception) {
             false
         } finally {

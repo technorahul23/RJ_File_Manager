@@ -1,5 +1,5 @@
 // Copied from Family Vault vault/src/main/java/com/familyvault/app/Classifier.kt at commit ae75b70;
-// changes: see the PR; shims only (AppContext, java.util.Base64, DpapiBox, PDFBox 3, kxml2, Folders).
+// changes: package name; android Context -> AppContext; Grouper.OTHER -> Folders.OTHER.
 package familyvault.core
 
 import org.json.JSONArray

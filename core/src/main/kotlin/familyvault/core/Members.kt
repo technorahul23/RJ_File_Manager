@@ -1,5 +1,5 @@
 // Copied from Family Vault vault/src/main/java/com/familyvault/app/Members.kt at commit ae75b70;
-// changes: see the PR; shims only (AppContext, java.util.Base64, DpapiBox, PDFBox 3, kxml2, Folders).
+// changes: package name; android Context -> AppContext; android.util.Base64 -> java.util.Base64.
 package familyvault.core
 
 import java.util.Base64
