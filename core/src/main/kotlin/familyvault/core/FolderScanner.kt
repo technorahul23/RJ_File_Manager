@@ -1,5 +1,6 @@
 // Copied from Family Vault vault/src/main/java/com/familyvault/app/FolderScanner.kt at commit ae75b70;
-// changes: package name only.
+// changes: package name; Prompt 4 (separate commit): the PC's other file types (Word, slides,
+// text, web pages, mail, zip, more picture and sheet formats) are listed too, as Kind.DOCUMENT.
 package familyvault.core
 
 import java.io.File
@@ -24,8 +25,10 @@ class FolderScanner(
         var pdfs = 0
         var photos = 0
         var sheets = 0
+        /** PC: Word, slides, text, web pages, mail and zip files. */
+        var documents = 0
         var bytes = 0L
-        val total: Int get() = pdfs + photos + sheets
+        val total: Int get() = pdfs + photos + sheets + documents
     }
 
     class Result(val root: File) {
@@ -72,6 +75,7 @@ class FolderScanner(
                         Kind.PDF -> c.pdfs++
                         Kind.PHOTO -> c.photos++
                         Kind.SHEET -> c.sheets++
+                        Kind.DOCUMENT -> c.documents++
                     }
                     c.bytes += child.length()
                 }
@@ -82,13 +86,15 @@ class FolderScanner(
         return result
     }
 
-    enum class Kind { PDF, PHOTO, SHEET }
+    enum class Kind { PDF, PHOTO, SHEET, DOCUMENT }
 
     companion object {
         private const val MAX_DEPTH = 12
         private const val PROGRESS_EVERY = 500
         private val PHOTO_EXTENSIONS = setOf("jpg", "jpeg", "png", "webp", "heic", "heif", "gif")
         private val SHEET_EXTENSIONS = setOf("xlsx", "xls", "csv")
+        /** PC: every other type the reader knows by its extension ([DocType.of]). */
+        private val SHEET_TYPES = setOf(DocType.XLSX, DocType.XLS, DocType.CSV, DocType.ODS)
 
         fun kindOf(name: String): Kind? {
             if (name.startsWith(".")) return null
@@ -97,7 +103,13 @@ class FolderScanner(
                 ext == "pdf" -> Kind.PDF
                 ext in SHEET_EXTENSIONS -> Kind.SHEET
                 ext in PHOTO_EXTENSIONS -> Kind.PHOTO
-                else -> null
+                else -> when (DocType.of(name)) {
+                    null, DocType.OTHER -> null
+                    DocType.PDF -> Kind.PDF
+                    DocType.PHOTO -> Kind.PHOTO
+                    in SHEET_TYPES -> Kind.SHEET
+                    else -> Kind.DOCUMENT
+                }
             }
         }
 

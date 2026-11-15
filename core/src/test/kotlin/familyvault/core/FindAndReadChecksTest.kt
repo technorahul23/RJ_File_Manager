@@ -33,6 +33,8 @@ class FindAndReadChecksTest {
             assertEquals(3, result.all.pdfs)
             assertEquals(5, result.all.photos)
             assertEquals(3, result.all.sheets)
+            // PC (Prompt 4): the text file is listed too; the song is not.
+            assertEquals(1, result.all.documents)
             assertTrue(result.hiddenFoldersSkipped >= 1 && result.candidates.none { it.path.startsWith(vault.path) }, "a hidden or vault file was counted")
             assertEquals(before, root.walkTopDown().map { Triple(it.path, it.length(), it.lastModified()) }.toList(), "the scan changed a file")
         } finally {
