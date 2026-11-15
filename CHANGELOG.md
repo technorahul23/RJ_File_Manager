@@ -37,6 +37,10 @@ Version numbers are `1.0.<GitHub run number>`.
 - The reading libraries are kept out of the log file and the console, because a line from
   them could name a file or quote a document.
 
+- GitHub build: when GitHub's storage for installers is full, the build no longer fails for
+  that reason alone. The step shows a warning, and a new step checks that the installer was
+  really built and prints its size.
+
 Not yet: HEIC photos are recognised but cannot be read (listed as "cannot be read by this
 app"). Mail attachments are not opened. The reader has no screen yet; it is used by the
 sorting in Prompt 4.

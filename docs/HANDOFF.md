@@ -62,6 +62,18 @@ All in `core/src/main/kotlin/familyvault/core/`; the port-status table in
 - Log4j prints a start-up line unless `log4j2.StatusLogger.properties` switches it off;
   both Log4j property files in `core/src/main/resources` are there for rule 5.
 
+### After the first GitHub build (15 Nov 2026, late)
+
+- The first build of PR 3 passed every step (build, tests, offline proof, packaging, the
+  packaged self-test, the installer) and failed only at "Upload the installer": GitHub's
+  storage was full. The upload step is now `continue-on-error`, with a step before it that
+  fails when no installer was built.
+- A second session started Prompt 4 in this same folder on branch `sorting/prompt-4` (cut
+  from `reader/prompt-3` before this fix). That branch needs this fix too: merge
+  `reader/prompt-3` into it, or its builds fail at the upload for the same reason.
+- Two sessions share this folder. Do not switch branches here while the other one has
+  uncommitted work; use `git worktree add <folder> <branch>` for a second working copy.
+
 ### Still open
 
 1. Push, open the PR against `core/prompt-2`, wait for the GitHub build. If the build fails
