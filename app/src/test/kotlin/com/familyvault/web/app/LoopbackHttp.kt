@@ -18,7 +18,8 @@ object LoopbackHttp {
     fun get(port: Int, path: String, cookie: String? = null, host: String = "127.0.0.1:$port"): Response {
         Socket().use { s ->
             s.connect(InetSocketAddress(LOOPBACK, port), 5_000)
-            s.soTimeout = 10_000
+            // Diagnostics reads sample files of every type with real text recognition: allow it time.
+            s.soTimeout = 180_000
             val req = buildString {
                 append("GET ").append(path).append(" HTTP/1.0\r\n")
                 append("Host: ").append(host).append("\r\n")
