@@ -67,7 +67,8 @@ class ServerContext(
         CoreSelfTests.javaVersion(),
         familyvault.core.CoreChecks.copiedRules(),
         familyvault.core.CoreChecks.windowsKeys(),
-    )
+        // The reader: made-up files of every type are read, with real text recognition.
+    ) + familyvault.core.ReadChecks.all(paths.root.resolve("tessdata").toFile())
 
     companion object {
         fun appVersion(): String {

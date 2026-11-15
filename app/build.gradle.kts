@@ -59,6 +59,8 @@ fun jdkTool(name: String): String {
 val runtimeModules = listOf(
     "java.base", "java.desktop", "java.logging", "java.management", "java.naming", "java.sql",
     "java.xml", "jdk.unsupported", "jdk.crypto.ec", "jdk.zipfs", "jdk.charsets", "jdk.localedata",
+    // Free memory of the PC, for the limit of the heavy-work lane.
+    "jdk.management",
 )
 
 val packageAppImage by tasks.registering(Exec::class) {
