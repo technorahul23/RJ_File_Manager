@@ -120,7 +120,7 @@ The checks build synthetic PDFs with PdfBox-Android and `PDType1Font`: on the JV
 
 ## Port status
 
-Updated by Prompt 2 (core module, package `familyvault.core`, from Android `main` at `ae75b70`).
+Updated by Prompt 3 (core module, package `familyvault.core`, from Android `main` at `ae75b70`).
 **Done** = in `core`, header names the source and every change. **Partly** = only the named
 parts so far. **Later** = not started; the prompt that brings it is named.
 
@@ -150,11 +150,17 @@ parts so far. **Later** = not started; the prompt that brings it is named.
 | `Grouping.kt` | **Done** (Prompt 2) | all but `EmbeddingModel`/`GemmaTextEmbedder` (optional ONNX embedder, Prompt 6); `TextEmbedder` kept |
 | `Duplicates.kt` | **Partly** (Prompt 2) | `PhotoPrint` compare helpers, `TextPrint`, `FilePrint`, both stores, keep suggestion, grouping, last-copy check. **Prompt 5:** `PhotoPrint.of/hashOf` on `BufferedImage`, folder walk, removal to the Holding area |
 | `VaultSettings.kt` | **Partly** (Prompt 2) | `encryptedCategories`, `lastBackupAt`, `lastBackupPath`, `DEFAULT_ENCRYPTED`, `encryptedIn`; the rest with the code that uses it |
-| `PdfReader.kt` | **Partly** (Prompt 2) | only `PdfReader.words` (used by `Classifier`). **Prompt 3:** the reader |
-| `Ocr.kt` | **Partly** (Prompt 2) | only `Ocr.wordCount` (used by `SheetReader`). **Prompt 3:** Tess4J |
+| `PdfReader.kt` | **Done** (Prompt 3) | PDFBox 3 draws the pages (no Android `PdfRenderer`, no one-at-a-time gate); `BufferedImage`; heavy lane; shared `StuckGuard`. No `thumbnail` (screen, later) |
+| `Ocr.kt` | **Done** (Prompt 3) | Tesseract through Tess4J's direct bindings behind `OcrEngine`. A result counts only the words Tesseract is sure about and is marked "not trusted" when most of it is unsure; `better` prefers a trusted read. No `inRows`/`rows` (Tesseract returns lines in order) |
+| `PhotoReader.kt` | **Done** (Prompt 3) | ImageIO; English first, Hindi when needed (the phone ran both every time); records size, DPI, format, EXIF date; a format Java cannot decode (HEIC) is `UNREADABLE` |
+| `RelevanceFilter.kt` | **Done** (Prompt 3) | type from the bytes (`FileTypes`); new reason `DOCUMENT` for the PC's other types |
+| `DocumentReader.kt` | **Done** (Prompt 3) | hands the PC's new types to `OfficeReader` |
+| `HeavyLane.kt` | **Done** (Prompt 3) | several heavy steps at once, limit from CPU cores and free memory; `StuckPages`; new `StuckGuard`. No `WorkGate` (battery, heat) or `WorkPause` (WorkManager) |
+| `Jobs.kt` | **Partly** (Prompt 3) | `Job`, `JobWait` (was `WorkGate.Wait`), `JobState`, `JobBoard` (memory + one file), `SafeText`, `JobLines.currentWait`, `Watchdog`. **Prompt 7:** status-line texts, `FindSteps`, `JobButtons` |
+| `FilterJob.kt` | **Partly** (Prompt 3) | the reading half, rewritten as `ReadJob` (several documents at once, a checkpoint per document, JSON lines). **Prompt 4:** finding files, the sorting rounds, the hooks to the classifier |
+| `ReadModel.kt` | **Extended** (Prompt 3) | new `DocType` values, `ReadStatus.UNREADABLE`, picture facts and "wrong extension" in `ReadTally` |
 | `VaultBackup.kt` | **Later** (Prompt 4) | reads the search database (`SearchIndex`), which is not ported yet |
-| `DocumentReader.kt`, `FilterJob.kt`, `PhotoReader.kt`, `RelevanceFilter.kt` | **Later** (Prompt 3) | as planned below |
-| `SearchIndex.kt`, `Jobs.kt`, `HeavyLane.kt` | **Later** (Prompt 4+) | as planned below |
+| `SearchIndex.kt` | **Later** (Prompt 4+) | as planned below |
 | `Cas.kt`, `MoneySamples.kt`, `LabValues.kt`, `MedicalSamples.kt`, `Money.kt`, `Medical.kt`, `Reminders.kt` | **Later** | with the Money, Medical and Reminders modules |
 | Tier D files, `Gemma.kt` | **Not reused** | Android only |
 
@@ -167,6 +173,19 @@ lost, dead DPAPI key set aside), finding files (scanner), book signs, password c
 password file, Hindi sound-alike keys, grouping (pharmacy receipts), duplicates (last copy,
 keep order, limits, text print), one name per action. Checks that need the reader, search
 index, settings screens or Android come with those parts.
+
+### New on the PC (Prompt 3), not from the Android app
+
+`FileTypes.kt` (real type from the bytes with Tika; "wrong extension"), `Pictures.kt` (ImageIO
+and EXIF helpers), `OfficeReader.kt` (Word, RTF, web pages, mail and text through Tika; slides
+through POI; OpenDocument from its XML; zip listing; pictures inside documents),
+`ReadSamples.kt` (made-up files of every type) and `ReadChecks.kt` (the Diagnostics lines).
+
+Tests added: every sample through the reading job with real text recognition
+(`ReaderSamplesTest`), the job's rules (`ReadJobTest`: password PDFs, books, long documents,
+pause and carry on, never frozen, unchanged files, watchdog restart) and the smaller parts
+(`ReaderPartsTest`: English-then-Hindi rule, lane limit, stuck guard, job board, watchdog,
+file types, the relevance filter).
 
 ## Order of porting
 

@@ -44,6 +44,12 @@ class AppRuntime private constructor(
                 return StartResult.AlreadyRunning
             }
             try {
+                // This is the only running copy: scratch files a cut-off read may have left behind
+                // (parts of an opened PDF) are removed before any PDF is opened.
+                runCatching {
+                    familyvault.core.PdfScratch.clear()
+                    familyvault.core.PdfReader.clearScratch()
+                }
                 val token = SessionToken.create()
                 val server = FamilyVaultServer(paths, token)
                 server.start()

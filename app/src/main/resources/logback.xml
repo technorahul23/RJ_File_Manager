@@ -13,6 +13,19 @@
     </encoder>
   </appender>
   <logger name="io.netty" level="WARN"/>
+  <!-- The reading libraries stay out of the log file: a line from them could name a file or
+       quote a document (rule 5). What the reader found is reported as counts by the app itself. -->
+  <logger name="org.apache.tika" level="OFF"/>
+  <logger name="org.apache.pdfbox" level="OFF"/>
+  <logger name="org.apache.fontbox" level="OFF"/>
+  <logger name="org.apache.poi" level="OFF"/>
+  <logger name="org.apache.james" level="OFF"/>
+  <logger name="org.apache.commons" level="OFF"/>
+  <logger name="net.sourceforge.tess4j" level="OFF"/>
+  <logger name="net.sourceforge.lept4j" level="OFF"/>
+  <logger name="com.twelvemonkeys" level="OFF"/>
+  <logger name="com.drew" level="OFF"/>
+  <logger name="org.jboss" level="OFF"/>
   <root level="INFO">
     <appender-ref ref="FILE"/>
   </root>

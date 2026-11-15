@@ -61,6 +61,16 @@ Rules carried over unchanged:
   "Sent" folder are marked as possible duplicates.
 - Text stays in memory and goes only into the encrypted search index. Never into logs.
 
+As built (Prompt 3):
+- Status names in the code: "needs a password" is `LOCKED` with `unlock = needsPassword` (as
+  on the phone); `UNREADABLE` is a status of its own. Both are listed in "Check these".
+- HEIC photos are recognised but cannot be read yet (Java has no decoder): `UNREADABLE`.
+- Word, rich text, text, web page and mail files are read in one go. Their page count is the
+  one the file records itself (1 when it has none). Mail attachments are not opened.
+- A word counts only when the text recognition is sure of it. Sideways text and Hindi read
+  as English come back as unsure scraps and do not count, so the photo is turned, or the
+  Hindi reader is tried, as the rules above say.
+
 PC difference: work is resumable per page through checkpoint files (as `FilterJob` does), and
 OCR runs on several CPU cores at once through the job lane. Phone: one at a time, with
 battery and heat limits; those limits do not apply on the PC.

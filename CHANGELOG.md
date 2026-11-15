@@ -4,6 +4,43 @@ Version numbers are `1.0.<GitHub run number>`.
 
 ## Unreleased
 
+### Added — the universal reader (Prompt 3)
+- The app can now read files of every type in the spec, every page, sheet and slide:
+  PDF, pictures (JPEG, PNG, TIFF, WebP, BMP), Word (.docx, .doc), rich text, PowerPoint
+  (.pptx, .ppt), Excel (.xlsx, .xls, CSV), OpenDocument (.odt, .ods, .odp), plain text, web
+  pages and mail (.eml, .msg). Zip files are only listed, never unpacked.
+- The real type comes from the file's bytes (Apache Tika), not its name. A file whose name
+  says another type is marked "wrong extension" for the junk finder.
+- Scanned pages and photos are read with text recognition (Tesseract): English first, Hindi
+  only when English finds fewer than 20 words or the page has Devanagari letters. PDF pages
+  with fewer than 20 words are drawn at 2,400 px first. Photos are turned upright from their
+  EXIF note, and tried in the other three directions when too few words are found.
+- Pictures record width, height, dots per inch, format and EXIF date, for the keep rules.
+- Password PDFs wait as "needs a password". Once a password is saved it is tried first on
+  later files; the original file is never changed.
+- Books and long documents as in the spec: a PDF over 10 pages is checked after 4 pages
+  ("skipped as a book", with "Read fully"); one over 100 pages asks first.
+- Pictures inside a Word, PowerPoint or OpenDocument file are read only when the document
+  itself has almost no text.
+- Reading is a job that can stop and carry on: it saves its place after every page, reads the
+  shortest files first, skips files already read and unchanged, and never stays stuck on one
+  file (a page over 90 seconds, or 3 starts at the same page, ends as "too slow").
+- Heavy work (drawing pages, text recognition) takes turns through one lane. How many run at
+  once is set by the PC's processor cores and free memory. Every job reports to a job board;
+  a watchdog restarts a job that has not moved for 2 minutes.
+- Settings › Diagnostics has 19 new lines: made-up files of every type are read, and the
+  counts per type and per status are shown.
+- Libraries: Apache Tika 3.3.3, Apache POI 5.5.1, Tess4J 5.16.0 (Tesseract 5.5.1),
+  TwelveMonkeys ImageIO 3.13.1, metadata-extractor 2.19.0. Hindi recognition data from the
+  Tesseract project is bundled (see `THIRD_PARTY_NOTICES.md`). No library can reach the
+  internet; the offline proof passes with the reader running.
+- The reading libraries are kept out of the log file and the console, because a line from
+  them could name a file or quote a document.
+
+Not yet: HEIC photos are recognised but cannot be read (listed as "cannot be read by this
+app"). Mail attachments are not opened. The reader has no screen yet; it is used by the
+sorting in Prompt 4.
+
 ### Added — reusable core from the Android app (Prompt 2)
 - `core` now holds the Family Vault logic copied from the Android app (commit `ae75b70`),
   package `familyvault.core`: the sorting rules, members and identifiers, sealed stores, key
