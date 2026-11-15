@@ -5,6 +5,11 @@ ktor = "3.2.3"
 kotlinx-serialization = "1.9.0"
 logback = "1.5.18"
 junit = "5.13.4"
+orgjson = "20250517"
+pdfbox = "3.0.5"
+jxl = "2.6.12"
+kxml2 = "2.3.0"
+jna = "5.17.0"
 
 [libraries]
 ktor-server-core = { module = "io.ktor:ktor-server-core-jvm", version.ref = "ktor" }
@@ -17,6 +22,11 @@ logback-classic = { module = "ch.qos.logback:logback-classic", version.ref = "lo
 junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
 junit-launcher = { module = "org.junit.platform:junit-platform-launcher" }
+org-json = { module = "org.json:json", version.ref = "orgjson" }
+pdfbox = { module = "org.apache.pdfbox:pdfbox", version.ref = "pdfbox" }
+jxl = { module = "net.sourceforge.jexcelapi:jxl", version.ref = "jxl" }
+kxml2 = { module = "net.sf.kxml:kxml2", version.ref = "kxml2" }
+jna-platform = { module = "net.java.dev.jna:jna-platform", version.ref = "jna" }
 
 [plugins]
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
