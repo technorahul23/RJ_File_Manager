@@ -1,0 +1,10 @@
+.gradle/
+build/
+**/build/
+.kotlin/
+web/node_modules/
+web/dist/
+*.iml
+.idea/
+out/
+dist-installer/

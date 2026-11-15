@@ -1,0 +1,57 @@
+package com.familyvault.web.app
+
+import com.familyvault.web.core.AppPaths
+import com.familyvault.web.core.SessionToken
+import com.familyvault.web.server.FamilyVaultServer
+import java.io.Closeable
+
+/**
+ * The running app without any windows: app data folders, single-instance lock, session token
+ * and the web server on 127.0.0.1. The tray icon and browser are added by [main]; tests and
+ * the packaged self-test use this class directly.
+ */
+class AppRuntime private constructor(
+    val paths: AppPaths,
+    private val instance: SingleInstance,
+    val server: FamilyVaultServer,
+    private val token: SessionToken,
+) : Closeable {
+
+    val port: Int get() = server.port
+
+    /** The address the browser opens. It holds the token; never log or save it. */
+    fun browserAddress(path: String = "/"): String = "http://127.0.0.1:$port$path?t=${token.reveal()}"
+
+    fun watchOpenRequests(onRequest: () -> Unit) = instance.watchOpenRequests(onRequest)
+
+    override fun close() {
+        server.stop()
+        instance.close()
+    }
+
+    sealed interface StartResult {
+        data class Started(val runtime: AppRuntime) : StartResult
+        /** Another copy is running; it has been asked to open the browser. */
+        data object AlreadyRunning : StartResult
+    }
+
+    companion object {
+        fun start(paths: AppPaths = AppPaths.default()): StartResult {
+            paths.ensureCreated()
+            val instance = SingleInstance(paths)
+            if (!instance.tryAcquire()) {
+                instance.requestOpen()
+                return StartResult.AlreadyRunning
+            }
+            try {
+                val token = SessionToken.create()
+                val server = FamilyVaultServer(paths, token)
+                server.start()
+                return StartResult.Started(AppRuntime(paths, instance, server, token))
+            } catch (e: Exception) {
+                instance.close()
+                throw e
+            }
+        }
+    }
+}

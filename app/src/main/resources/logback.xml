@@ -1,0 +1,19 @@
+<configuration>
+  <!-- Logs go to %LOCALAPPDATA%\FamilyVaultWeb\logs. Rule 5: never document text, account
+       numbers, passwords or file paths in a log line. -->
+  <appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+    <file>${fv.logDir:-${java.io.tmpdir}}/app.log</file>
+    <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
+      <fileNamePattern>${fv.logDir:-${java.io.tmpdir}}/app.%d{yyyy-MM-dd}.log</fileNamePattern>
+      <maxHistory>14</maxHistory>
+      <totalSizeCap>20MB</totalSizeCap>
+    </rollingPolicy>
+    <encoder>
+      <pattern>%d{yyyy-MM-dd HH:mm:ss} %-5level %logger{20} - %msg%n</pattern>
+    </encoder>
+  </appender>
+  <logger name="io.netty" level="WARN"/>
+  <root level="INFO">
+    <appender-ref ref="FILE"/>
+  </root>
+</configuration>

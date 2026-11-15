@@ -1,0 +1,67 @@
+import type { ReactNode } from 'react';
+import { Link } from './Link';
+import { usePath } from './router';
+import { t, type StringKey } from './strings';
+import { HomePage } from './pages/HomePage';
+import { ReviewPage } from './pages/ReviewPage';
+import { DuplicatesPage } from './pages/DuplicatesPage';
+import { SettingsPage } from './pages/SettingsPage';
+import { DiagnosticsPage } from './pages/DiagnosticsPage';
+import { NotFoundPage } from './pages/NotFoundPage';
+
+const NAV: { path: string; label: StringKey }[] = [
+  { path: '/', label: 'navHome' },
+  { path: '/review', label: 'navReview' },
+  { path: '/duplicates', label: 'navDuplicates' },
+  { path: '/settings', label: 'navSettings' },
+];
+
+function pageFor(path: string): ReactNode {
+  switch (path) {
+    case '/':
+      return <HomePage />;
+    case '/review':
+      return <ReviewPage />;
+    case '/duplicates':
+      return <DuplicatesPage />;
+    case '/settings':
+      return <SettingsPage />;
+    case '/settings/diagnostics':
+      return <DiagnosticsPage />;
+    default:
+      return <NotFoundPage />;
+  }
+}
+
+function isActive(navPath: string, path: string): boolean {
+  return navPath === '/' ? path === '/' : path === navPath || path.startsWith(navPath + '/');
+}
+
+export function App() {
+  const path = usePath();
+  return (
+    <>
+      <a className="skip" href="#main">
+        {t('skipToContent')}
+      </a>
+      <header className="topbar">
+        <div className="brand">
+          <img src="/favicon.svg" alt="" width={28} height={28} />
+          <span>{t('appName')}</span>
+        </div>
+        <nav aria-label={t('appName')}>
+          <ul>
+            {NAV.map((n) => (
+              <li key={n.path}>
+                <Link to={n.path} className={isActive(n.path, path) ? 'active' : undefined}>
+                  {t(n.label)}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </header>
+      <main id="main">{pageFor(path)}</main>
+    </>
+  );
+}

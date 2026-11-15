@@ -1,0 +1,239 @@
+package com.familyvault.web.server
+
+import com.familyvault.web.core.AppPaths
+import com.familyvault.web.core.CoreSelfTests
+import com.familyvault.web.core.SelfTest
+import com.familyvault.web.core.SelfTestResult
+import com.familyvault.web.core.SelfTestRunner
+import com.familyvault.web.core.SessionToken
+import com.familyvault.web.core.selfTest
+import io.ktor.http.ContentType
+import io.ktor.http.Cookie
+import io.ktor.http.CookieEncoding
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.defaultForFilePath
+import io.ktor.serialization.kotlinx.json.json
+import io.ktor.server.application.Application
+import io.ktor.server.application.ApplicationCallPipeline
+import io.ktor.server.application.install
+import io.ktor.server.engine.EmbeddedServer
+import io.ktor.server.engine.embeddedServer
+import io.ktor.server.netty.Netty
+import io.ktor.server.netty.NettyApplicationEngine
+import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.server.request.httpMethod
+import io.ktor.server.request.path
+import io.ktor.server.response.header
+import io.ktor.server.response.respond
+import io.ktor.server.response.respondBytes
+import io.ktor.server.response.respondRedirect
+import io.ktor.server.response.respondText
+import io.ktor.server.routing.get
+import io.ktor.server.routing.routing
+import kotlinx.coroutines.runBlocking
+import java.net.InetAddress
+import java.util.Properties
+import java.util.ResourceBundle
+
+/** Everything the web server needs. The port is known only after the server has started. */
+class ServerContext(
+    val paths: AppPaths,
+    val token: SessionToken,
+    val port: () -> Int,
+    /** Addresses the server is listening on, for the Diagnostics check. */
+    val boundHosts: () -> List<String>,
+    val version: String = appVersion(),
+) {
+    val guard = LocalhostGuard(token, port)
+
+    fun selfTests(): List<SelfTest> = listOf(
+        CoreSelfTests.appFolders(paths),
+        selfTest("loopbackOnly") {
+            val hosts = boundHosts()
+            val outside = hosts.count { !InetAddress.getByName(it).isLoopbackAddress }.toLong()
+            SelfTestResult("loopbackOnly", hosts.isNotEmpty() && outside == 0L, outside, 0)
+        },
+        selfTest("requestChecks") {
+            val (rejected, goodAllowed) = guard.selfCheck()
+            SelfTestResult("requestChecks", rejected == 3 && goodAllowed, rejected.toLong(), 3)
+        },
+        CoreSelfTests.tokenStrength(token),
+        CoreSelfTests.noInternetLibraries(),
+        selfTest("webPages") {
+            val found = if (resource("static/index.html") != null) 1L else 0L
+            SelfTestResult("webPages", found == 1L, found, 1)
+        },
+        CoreSelfTests.javaVersion(),
+    )
+
+    companion object {
+        fun appVersion(): String {
+            val p = Properties()
+            ServerContext::class.java.classLoader.getResourceAsStream("familyvault-version.properties")?.use { p.load(it) }
+            return p.getProperty("version") ?: "1.0.0"
+        }
+
+        internal fun resource(name: String) = ServerContext::class.java.classLoader.getResource(name)
+
+        /** Reads a file bundled inside the app (never from the network). */
+        internal fun readResource(name: String): ByteArray? =
+            ServerContext::class.java.classLoader.getResourceAsStream(name)?.use { it.readBytes() }
+    }
+}
+
+/** Content Security Policy: only this app's own address (docs/SPEC.md section 9). */
+const val CONTENT_SECURITY_POLICY =
+    "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; " +
+        "font-src 'self'; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; " +
+        "base-uri 'none'; form-action 'self'"
+
+fun Application.familyVaultModule(ctx: ServerContext) {
+    install(ContentNegotiation) { json() }
+
+    val messages = ResourceBundle.getBundle("server-messages")
+
+    intercept(ApplicationCallPipeline.Plugins) {
+        val call = context
+        val r = call.response
+        r.header("Content-Security-Policy", CONTENT_SECURITY_POLICY)
+        r.header("X-Content-Type-Options", "nosniff")
+        r.header("X-Frame-Options", "DENY")
+        r.header("Referrer-Policy", "no-referrer")
+        r.header("Cross-Origin-Opener-Policy", "same-origin")
+        r.header("Cross-Origin-Resource-Policy", "same-origin")
+
+        val req = call.request
+        val path = req.path()
+        val decision = ctx.guard.decide(
+            method = req.httpMethod.value,
+            path = path,
+            host = req.headers[HttpHeaders.Host],
+            origin = req.headers[HttpHeaders.Origin],
+            secFetchSite = req.headers["Sec-Fetch-Site"],
+            queryToken = req.queryParameters["t"],
+            cookieToken = req.cookies[ctx.guard.cookieName, CookieEncoding.RAW],
+        )
+        when (decision) {
+            LocalhostGuard.Decision.Allow -> Unit
+            is LocalhostGuard.Decision.SetCookieAndRedirect -> {
+                r.cookies.append(
+                    Cookie(
+                        name = ctx.guard.cookieName,
+                        value = ctx.token.reveal(),
+                        encoding = CookieEncoding.RAW,
+                        path = "/",
+                        httpOnly = true,
+                        extensions = mapOf("SameSite" to "Strict"),
+                    ),
+                )
+                r.header(HttpHeaders.CacheControl, "no-store")
+                call.respondRedirect(decision.cleanPath, permanent = false)
+                finish()
+            }
+            is LocalhostGuard.Decision.Reject -> {
+                r.header(HttpHeaders.CacheControl, "no-store")
+                val status = HttpStatusCode.fromValue(decision.status)
+                if (path.startsWith("/api/")) {
+                    call.respond(status, ErrorDto(decision.reason.name.lowercase()))
+                } else {
+                    val body = if (decision.status == 401) messages.getString("notSignedIn.body")
+                    else messages.getString("blocked.body")
+                    call.respondText(
+                        "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>" +
+                            messages.getString("notSignedIn.title") + "</title></head><body><p>" +
+                            body + "</p></body></html>",
+                        ContentType.Text.Html,
+                        status,
+                    )
+                }
+                finish()
+            }
+        }
+    }
+
+    routing {
+        get("/api/health") {
+            call.response.header(HttpHeaders.CacheControl, "no-store")
+            call.respond(HealthDto("ok", ctx.version))
+        }
+        get("/api/diagnostics") {
+            call.response.header(HttpHeaders.CacheControl, "no-store")
+            val results = SelfTestRunner(ctx.selfTests()).runAll()
+            call.respond(
+                DiagnosticsDto(
+                    version = ctx.version,
+                    passed = results.count { it.passed },
+                    total = results.size,
+                    checks = results.map { CheckDto(it.id, it.passed, it.count, it.expected) },
+                ),
+            )
+        }
+        get("/api/{...}") {
+            call.respond(HttpStatusCode.NotFound, ErrorDto("notFound"))
+        }
+        // The built web app. Unknown page addresses get index.html so the page router works.
+        get("/{path...}") {
+            val parts = call.parameters.getAll("path").orEmpty()
+            if (parts.any { it == ".." || it.contains('\\') || it.contains(':') }) {
+                call.respond(HttpStatusCode.NotFound, "")
+                return@get
+            }
+            val rel = parts.joinToString("/")
+            val direct = rel.takeIf { it.isNotEmpty() }?.let { ServerContext.resource("static/$it") }
+            val looksLikePage = parts.lastOrNull()?.contains('.') != true
+            val name = when {
+                direct != null -> rel
+                looksLikePage -> "index.html"
+                else -> null
+            }
+            val bytes = name?.let { ServerContext.readResource("static/$it") }
+            if (name == null || bytes == null) {
+                call.respond(HttpStatusCode.NotFound, "")
+                return@get
+            }
+            call.response.header(
+                HttpHeaders.CacheControl,
+                if (name.startsWith("assets/")) "private, max-age=31536000, immutable" else "no-store",
+            )
+            call.respondBytes(bytes, ContentType.defaultForFilePath(name))
+        }
+    }
+}
+
+/**
+ * Starts and stops the web server. It listens on 127.0.0.1 only, on a free port chosen by
+ * Windows (rule 1).
+ */
+class FamilyVaultServer(private val paths: AppPaths, private val token: SessionToken) {
+    private var server: EmbeddedServer<NettyApplicationEngine, NettyApplicationEngine.Configuration>? = null
+
+    @Volatile
+    var port: Int = -1
+        private set
+
+    @Volatile
+    private var hosts: List<String> = emptyList()
+
+    val context = ServerContext(paths, token, port = { port }, boundHosts = { hosts })
+
+    fun start(): Int {
+        check(server == null) { "already started" }
+        val s = embeddedServer(Netty, host = LOOPBACK, port = 0) { familyVaultModule(context) }
+        s.start(wait = false)
+        val connectors = runBlocking { s.engine.resolvedConnectors() }
+        hosts = connectors.map { it.host }
+        port = connectors.first().port
+        server = s
+        return port
+    }
+
+    fun stop() {
+        server?.stop(gracePeriodMillis = 200, timeoutMillis = 2_000)
+        server = null
+    }
+
+    companion object {
+        const val LOOPBACK = "127.0.0.1"
+    }
+}

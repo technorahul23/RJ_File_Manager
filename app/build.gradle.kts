@@ -1,0 +1,112 @@
+// app: the launcher. Starts the server, opens the browser, shows the tray icon.
+plugins {
+    alias(libs.plugins.kotlin.jvm)
+    application
+}
+
+kotlin { jvmToolchain(21) }
+
+dependencies {
+    implementation(project(":server"))
+    runtimeOnly(libs.logback.classic)
+
+    testImplementation(kotlin("test"))
+    testImplementation(platform(libs.junit.bom))
+    testImplementation(libs.junit.jupiter)
+    testRuntimeOnly(libs.junit.launcher)
+}
+
+application {
+    mainClass.set("com.familyvault.web.app.MainKt")
+    applicationName = "app"
+}
+
+tasks.test {
+    useJUnitPlatform()
+}
+
+// Offline proof, parts (b) and (c): run on their own by the CI step
+// "Prove the app has no internet access" (root task proveOffline).
+val offlineTest by tasks.registering(Test::class) {
+    group = "verification"
+    description = "Starts the app and proves it listens only on 127.0.0.1 and connects nowhere else."
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    useJUnitPlatform()
+    filter { includeTestsMatching("com.familyvault.web.app.offline.*") }
+    outputs.upToDateWhen { false }
+    testLogging { events("passed", "failed"); showStandardStreams = true }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Windows packaging with jpackage (needs a full JDK 21 with jpackage, and WiX 3 for the .exe).
+// ---------------------------------------------------------------------------------------------
+
+val appName = "Family Vault"
+val appVersion = project.version.toString()
+val jpackageDir = layout.buildDirectory.dir("jpackage")
+val launcher = javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(21)) }
+fun jdkTool(name: String): String {
+    val home = launcher.get().metadata.installationPath.asFile
+    val exe = if (System.getProperty("os.name").lowercase().contains("windows")) "$name.exe" else name
+    return home.resolve("bin").resolve(exe).absolutePath
+}
+
+/**
+ * Java modules in the bundled runtime. java.net.http (Java's built-in web client) is left out on
+ * purpose: the packaged app cannot load it at all (rule 1).
+ */
+val runtimeModules = listOf(
+    "java.base", "java.desktop", "java.logging", "java.management", "java.naming", "java.sql",
+    "java.xml", "jdk.unsupported", "jdk.crypto.ec", "jdk.zipfs", "jdk.charsets", "jdk.localedata",
+)
+
+val packageAppImage by tasks.registering(Exec::class) {
+    group = "distribution"
+    description = "Builds the app folder with its own Java runtime (build/jpackage/Family Vault)."
+    dependsOn(tasks.named("installDist"))
+    val input = layout.buildDirectory.dir("install/app/lib")
+    inputs.dir(input)
+    outputs.dir(jpackageDir)
+    doFirst { delete(jpackageDir) }
+    executable = jdkTool("jpackage")
+    args(
+        "--type", "app-image",
+        "--name", appName,
+        "--input", input.get().asFile.absolutePath,
+        "--main-jar", "app-$appVersion.jar",
+        "--main-class", application.mainClass.get(),
+        "--app-version", appVersion,
+        "--vendor", appName,
+        "--description", "Finds, reads and sorts your files. Works offline.",
+        "--add-modules", runtimeModules.joinToString(","),
+        "--jlink-options", "--strip-debug --no-header-files --no-man-pages",
+        "--java-options", "-Xmx2g -Dfile.encoding=UTF-8",
+        "--dest", jpackageDir.get().asFile.absolutePath,
+    )
+}
+
+val packageInstaller by tasks.registering(Exec::class) {
+    group = "distribution"
+    description = "Builds the Windows installer (.exe) from the app folder."
+    dependsOn(packageAppImage)
+    val dest = layout.buildDirectory.dir("installer")
+    outputs.dir(dest)
+    doFirst { delete(dest) }
+    executable = jdkTool("jpackage")
+    args(
+        "--type", "exe",
+        "--app-image", jpackageDir.get().dir(appName).asFile.absolutePath,
+        "--name", appName,
+        "--app-version", appVersion,
+        "--vendor", appName,
+        "--description", "Finds, reads and sorts your files. Works offline.",
+        "--win-menu",
+        "--win-menu-group", appName,
+        "--win-shortcut",
+        "--win-per-user-install",
+        // Fixed id, so a newer installer replaces the older version instead of adding a second one.
+        "--win-upgrade-uuid", "7f1c2a9e-5b3d-4e8a-9c61-2d0b4f6a8e13",
+        "--dest", dest.get().asFile.absolutePath,
+    )
+}
