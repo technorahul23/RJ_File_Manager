@@ -1,0 +1,260 @@
+# Spec · Family Vault for Windows
+
+Written 15 Nov 2026 from the Android app's `docs/PHASE1_SPEC.md` (decisions of 2–4 Nov 2026)
+and `WEB_APP_BLUEPRINT.md`. `CLAUDE.md` rules win if anything here seems to clash.
+"Phone:" marks where the Android app behaves differently and why.
+
+## 1. What the app does
+
+1. **Find** files in folders the owner picks.
+2. **Read** each file completely, every page and every sheet.
+3. **Sort** each file into the right folder ("head") with rules first, optional local AI for
+   leftovers, and the owner for the rest. Nothing moves before the owner approves the plan.
+4. **Group** files that fit no head by similarity into `Other/<group name>`.
+5. **Find duplicates** with a similarity limit in %, suggest what to keep (higher resolution,
+   then bigger), and remove only what the owner confirms.
+6. **Search** everything, in English and Hindi.
+
+## 2. Folders to scan
+
+- **The app never assumes or suggests a folder** (owner, 15 Nov 2026). It scans only the
+  folders the owner selects with "Select folder" (a folder picker), on first run and later in
+  Settings. Any folder or drive is allowed (USB, SD card, second drive). Until at least one
+  folder is selected, "Find and sort my files" stays greyed out with "Select a folder first".
+- The destination folder is selected the same way; `Documents\Family Vault` is only shown as
+  an example in the picker, never used without the owner's choice.
+- **Protected folders:** files in them are never selected for removal or moved; they can
+  still be read, sorted (copy only) and used as the "keep" copy.
+- Hidden folders (name starts with ".") and the app's own folders (destination, Holding area,
+  app data) are skipped. Each real folder is visited once; link loops end the walk.
+- Network drives: allowed, read-only by default, with a warning that they are slow.
+
+## 3. Reading every file
+
+Detect the real type from the file's bytes (Tika), not the extension. A file whose extension
+does not match its content is flagged "wrong extension" for the junk finder.
+
+| Type | How it is read |
+|---|---|
+| PDF | Text layer page by page (PDFBox). A page with fewer than 20 words is rendered at **2,400 px** on the long side and read with OCR: English first; Hindi only if English finds fewer than 20 words or the text has Devanagari letters; keep the better result |
+| Password PDF | Status `NEEDS_PASSWORD`. Ask once per issuer; keep the password only in the encrypted store, linked to issuer + member; try it first on later files from that issuer. The original file is never changed. An unlocked copy is always saved encrypted |
+| Images (jpg, png, tiff, webp, bmp; heic where possible) | Fix rotation from EXIF, OCR; with fewer than 20 words retry rotated 90/180/270° and keep the best. Record width, height, DPI, format, EXIF date |
+| Word, PowerPoint, Excel (doc, docx, ppt, pptx, xls, xlsx), ODF (odt, ods, odp), RTF, TXT, CSV, HTML, EML, MSG | Text through POI/Tika; every page, slide and sheet counted. Spreadsheets: format from the first bytes (bank "xls" downloads are often HTML or XML). Embedded images are OCR'd only when the document has almost no text |
+| Zip | List the contents; extract only when the owner asks |
+| Unknown or unreadable | Status `UNREADABLE`; listed in "Check these" and in the junk finder |
+
+Rules carried over unchanged:
+- Record `pagesRead` and `pageCount` for every file. Done only when they are equal. A
+  half-read file goes to "Check these" and is never marked done.
+- Shortest files first. Progress shows pages read of the total and the current file.
+- **Books and long non-documents:** a PDF over 10 pages is read for its first 4 pages, then
+  `BookCheck` decides. It reads on only with **2 or more different document signs** (account,
+  balance, debit/credit, transaction, statement, ₹/Rs/INR amounts, several dates, policy,
+  premium, patient, report, invoice, bill, PAN, ITR, Form 16, assessment year). Otherwise
+  `SKIPPED_BOOK` with a "Read fully" button. A PDF over **100 pages** that passes asks "Read all
+  N pages?" (`ASK_LONG`; "Skip as not needed" → `NOT_NEEDED`).
+- **Never frozen:** a file started 3 times at the same page without reading one is stopped as
+  `TOO_SLOW`, and the next one goes on.
+- Images that are not documents (relevance filter): stickers, GIFs and animated WebP dropped;
+  under 30 KB or under 400 px on the short side dropped; fewer than 15 words after all
+  rotations → treated as a photo, not a document (still checked for duplicates). Photos in a
+  "Sent" folder are marked as possible duplicates.
+- Text stays in memory and goes only into the encrypted search index. Never into logs.
+
+PC difference: work is resumable per page through checkpoint files (as `FilterJob` does), and
+OCR runs on several CPU cores at once through the job lane. Phone: one at a time, with
+battery and heat limits; those limits do not apply on the PC.
+
+## 4. Folder tree ("heads") and names
+
+The owner chooses a template on first run, then edits it in Settings.
+
+**Template "Family (India)"** (the Android app's default tree):
+
+```
+<Destination>\
+├── <Member>\                      one folder per family member
+│   ├── Medical\ Reports · Prescriptions · Hospital bills & discharge · Medical bills
+│   ├── Bank Statements\<Bank>
+│   ├── Demat & Investments\<Broker>
+│   ├── Tax\ ITR · Form 16 & 16A · AIS, TIS & 26AS · TDS certificates · Tax saving proofs
+│   ├── Insurance\ Health · Life · Vehicle
+│   ├── Identity\ Aadhaar · PAN · Voter ID · Passport · Driving licence · Other ID
+│   ├── Bills\ Credit card statements · Mobile recharge
+│   └── Education\
+├── Home (shared)\
+│   ├── Bills\ Electricity · Water · Gas · Internet & broadband · Property tax
+│   ├── Property & Vehicle\
+│   ├── Warranties & Receipts\ Home appliances · Electronics · Other
+│   └── Contacts\ Visiting cards
+└── Other\                         Unsorted and auto-grouped files (section 6)
+```
+
+**Template "Work / Office":** Clients\<Client>, Projects\<Project>, Finance\ Invoices ·
+Purchase orders · Expenses · Payslips, HR, Contracts & Agreements, Presentations, Reports,
+Other.
+
+**Template "Photos & media":** Photos\<Year>\<Month>, Screenshots, WhatsApp images, Scans,
+Videos, Other.
+
+**Template "Custom":** starts with `Other\Unsorted` only.
+
+Rules:
+- Inside each leaf folder, files go into a year folder (`2026\`); Tax uses the financial year
+  (`2025-26\`).
+- File names: `<YYYY-MM-DD>_<Category>_<Issuer>.<ext>`, `_2`, `_3` on clashes. Never an
+  account or ID number in a file name. The owner may edit the pattern (with a preview).
+- A joint document is stored once and linked to each member in the database.
+- Default encrypted heads: Identity, Medical, Tax, Bank Statements, Demat & Investments. Each
+  head has an "Encrypted" switch.
+- `Other\Unsorted` always exists and cannot be removed.
+
+## 5. Sorting (rules first)
+
+Classify in this order; stop at the first confident answer (`Classifier.kt`):
+
+1. **Issuer by exact identifiers:** IFSC prefixes (SBIN, CBIN, IDFB, ICIC, HDFC, UBIN, IPOS
+   and any the owner adds), electricity consumer number, policy number, GSTIN, hospital or
+   lab names. Editable.
+2. **Member by identifiers** (account, PAN, customer ID, mobile, consumer number; stored as
+   salted SHA-256 + last 4), **then by name** (English and Hindi spellings).
+3. **Category by rules** in the style of Paperless-ngx: any word, all words, exact phrase,
+   regex, fuzzy. Shipped as editable defaults.
+4. **Score:** filed automatically only with (a) a member match and (b) at least two of: issuer
+   identifier, category phrase, an amount, a document date. Negative signs lower the score:
+   "apply now", "offer", "T&C apply", "brochure", "newsletter", "sample", "specimen", blank
+   fields ("Name: ____"), book signs. **No member match: never filed automatically.** (Work /
+   Office and Photos templates: the "member" is replaced by the template's top level, e.g.
+   Client; the rule stays.)
+5. **Optional local AI** for files still unsettled: send at most ~1,500 tokens (start of
+   page 1, then lines with IFSC codes, names, account numbers, dates and amounts); ask for
+   category (from the tree, or `new: <name>`), issuer, date, amount, names, identifiers, and
+   "personal record or general information/advert?". Plain code still decides the member.
+   Two failures → "AI could not read this one"; one failure never stops the queue. Runs after
+   all reading has finished.
+6. **Learning:** each owner correction can be saved as a rule (issuer → category, identifier →
+   member), with the owner's approval.
+- Whenever members, identifiers or rules change, every waiting file is tried with the rules
+  again first.
+
+**Plan, then apply (new on the PC).** "Find and sort my files" builds a plan: file → destination,
+reason, matched rule, confidence. The Review page shows it. Nothing is copied or moved until
+the owner presses Apply.
+
+- **Copy mode (default):** copy → verify SHA-256 of the copy → mark the original "sorted,
+  ready to remove" (it can be removed later from the Duplicates page).
+- **Move mode:** copy → verify → original to the Holding area.
+- Every Apply is one journal entry; "Undo last run" restores it.
+
+Report: how many were settled by rules, by AI, by the owner, and how many wait. Counts only.
+
+## 6. Files that fit no head
+
+1. Holding list first.
+2. Similarity = 0.6 × vector cosine + 0.4 × key-word overlap when both files have a vector
+   (optional ONNX embedding model); key-word overlap otherwise (`KeyWords`: issuer, shop,
+   doctor, product).
+3. **70 %** or more (owner sets 70–90 %) → same group, formed by average likeness, closest
+   first. Group name from what they share, e.g. `Other\Apollo Pharmacy receipts`.
+4. Groups of one stay in `Other\Unsorted`.
+5. The owner can rename, merge, split, or "Move this group to a head", with an offer to add a
+   rule from the words the group shares.
+6. Filed and advert files are never grouped. A renamed or merged group is fixed and may take
+   new look-alikes.
+
+## 7. Duplicates
+
+For **all** files in the chosen folders, not only documents.
+
+| Kind | How | Default limit |
+|---|---|---|
+| Exact | Group by size; SHA-256 only for files that share a size; hashes cached by path + size + modified time | 100 % |
+| Images | dHash (64-bit, ported) + pHash; same shape within 3 %; % = 100 − Hamming distance as a percent. Catches resized copies, WhatsApp re-sends, JPEG vs PNG of the same picture | **90 %** (70–100) |
+| Documents (PDF, Word, PowerPoint, Excel, text) | `TextPrint`: runs of three words and the numbers, both at the limit; first 3 pages for PDFs; same page count above 95 % | **95 %** (70–100) |
+| Versions | 80–95 % text similarity with different dates or version words (v1, v2, final, draft, copy, (1)) | Shown, never pre-ticked |
+
+One slider per kind in Settings, plus "Exact copies only". Each pair shows its match %.
+
+**Keep suggestion** (the owner's priority: keep the bigger and higher-resolution copy). Rank
+each group's copies and pre-tick all except the first:
+
+- Images: most pixels (width × height) → larger file → lossless format (PNG/TIFF) over JPEG
+  → has EXIF date → inside the destination folders → oldest.
+- PDFs and scans: all pages readable → higher image DPI → has a text layer → larger file →
+  inside the destination folders → oldest.
+- Office files: pre-tick exact copies only: inside the destination folders → larger → newest
+  modified.
+- Never pre-tick: a protected-folder file, the only copy left, a Versions file, an encrypted
+  vault copy (it joins exact groups only).
+- "Selection assistant" in Settings lets the owner change the order: largest, highest
+  resolution, newest, oldest, in folder X.
+
+**Removing** (only after the owner confirms):
+- Summary first: number of files, space freed, where they go.
+- Just before each move, check again that the kept copy still exists and has the same hash.
+- Move to the **Holding area** on the same drive (`<drive>:\FamilyVault Holding\`), journal
+  written and flushed first; one-click undo; after 30 days the Holding area empties into the
+  Windows Recycle Bin. Never a permanent delete. Never the last copy.
+- Runs on request ("Find duplicates now") and, if the owner turns it on, once a day when the
+  PC is idle and on mains power. Resumable per file.
+
+Phone: removal went to the vault Trash and was erased after 30 days. PC: Recycle Bin instead
+of erasing, so the owner has a second chance.
+
+## 8. Search
+
+Instant search as you type over the encrypted FTS5 index. English and Hindi with sound-alike
+keys (`SearchWords`: "bijli", "bijlee" and "बिजली" match), numbers without commas, dates and
+amounts as words. Filters: member, head, year, type. 50 rows a page.
+
+## 9. Security and privacy
+
+- Encrypted heads: copies saved in the FVT1 format (`Fvt1`), one data key per store, each key
+  wrapped by **DPAPI** and by the **recovery passphrase** (16+ characters or 5+ words).
+- Database and search index encrypted. Settings, members, identifiers, rules and passwords in
+  sealed stores (`SealedJson`, `SealedLog`).
+- Backup file in the **FVB1** format (`VaultBackup`), restorable on another PC with the
+  passphrase alone. Where the content overlaps, a phone backup and a PC backup use the same
+  format.
+- Localhost: Host/Origin/token checks on every route, no CORS, a Content Security Policy that
+  allows only `'self'`, the token in memory only, the server stops when the app quits.
+- Previews and thumbnails are made on request and never saved unencrypted. OCR temp images
+  are deleted after each page.
+- Reports and logs: counts only (rule 5). One sanitiser for crash and error text.
+- Lock after idle (setting). "Hide previews" mode for screen sharing.
+- Phone: Android Keystore and FLAG_SECURE. PC: DPAPI, and "Hide previews" instead of blocking
+  screenshots.
+
+## 10. Jobs and progress
+
+- "Find and sort my files" is one process: find → read → sort → AI (optional) → plan, with one
+  bar and one step line ("Step 2 of 5: reading 956 files (about 2,600 pages)").
+- Every job (reading, sorting, saving, duplicates, grouping) reports to `JobBoard`: status
+  line, "last moved", named waits ("Waiting: duplicates are hashing, 4,000 of 12,000"). A
+  watchdog restarts a job that has not moved for 2 minutes.
+- A running job's button reads "Running… see progress" and never starts the job twice; a
+  button blocked by a job says "Available when <job> finishes".
+- Heavy work takes turns through one lane (OCR, AI, hashing big files), with a limit set by
+  CPU cores and free memory (keep 1.5 GB free).
+- Closing the browser does not stop the work; quitting the app pauses it; the next start
+  continues from the last checkpoint.
+
+## 11. Extra features (after version 1 works)
+
+Junk finder (empty folders, zero-byte files, temp files, broken files, wrong extensions);
+photo clean-up (blurry, screenshots, forwarded WhatsApp images); watch folders (new files
+added to the plan; auto-apply only per folder, Copy mode only, if the owner turns it on);
+scheduled scans; disk-space map; "Make searchable copy" for scanned PDFs; rename templates;
+summary export (counts only) and duplicate-plan CSV to a folder the owner picks.
+
+## 12. Later modules (not in version 1)
+
+Medical (lab values, `LabValues.kt`), Money (CAS, `Cas.kt`), Reminders (`Reminders.kt`).
+Same rules as the phone app's `MEDICAL_SPEC.md`, `MONEY_SPEC.md` and Reminders section.
+
+## 13. Owner decisions (15 Nov 2026)
+
+1. **GitHub repository:** `RJ_File_Manager`, private, on the owner's account.
+2. **Sorting mode:** Copy is the default (section 5). Move stays available as a setting.
+3. **Folders:** no folder is assumed or suggested; the owner selects every folder to scan and
+   the destination (section 2).
