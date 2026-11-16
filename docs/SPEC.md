@@ -105,7 +105,12 @@ Purchase orders · Expenses · Payslips, HR, Contracts & Agreements, Presentatio
 Other.
 
 **Template "Photos & media":** Photos\<Year>\<Month>, Screenshots, WhatsApp images, Scans,
-Videos, Other.
+Videos, Other. Decided 16 Nov 2026 (the owner left it to the builder): with this template
+pictures are sorted by what the file itself says, with no member needed, because a photo has
+no text to match: a name that starts with "Screenshot" → Screenshots; a WhatsApp name
+(`IMG-YYYYMMDD-WA…`) → WhatsApp images; a picture with 15 words or more → Scans; every other
+picture → `Photos\<Year>\<Month>` by the date inside the photo, else the file's date. Photos
+keep their own file names. Plan first, then Apply, like documents. Videos come later.
 
 **Template "Custom":** starts with `Other\Unsorted` only.
 
@@ -115,8 +120,11 @@ Rules:
 - File names: `<YYYY-MM-DD>_<Category>_<Issuer>.<ext>`, `_2`, `_3` on clashes. Never an
   account or ID number in a file name. The owner may edit the pattern (with a preview).
 - A joint document is stored once and linked to each member in the database.
-- Default encrypted heads: Identity, Medical, Tax, Bank Statements, Demat & Investments. Each
-  head has an "Encrypted" switch.
+- **No encrypted heads** (owner, 16 Nov 2026): every sorted copy is a normal file that opens
+  in any program. There is no "Encrypted" switch. (Phone: Identity, Medical, Tax, Bank
+  Statements and Demat & Investments were encrypted by default.)
+- The owner can add as many heads as needed in Settings, each under every member or under
+  "Home (shared)", up to three levels deep ("Medical/Dental"), and give each one rules.
 - `Other\Unsorted` always exists and cannot be removed.
 
 ## 5. Sorting (rules first)
@@ -219,8 +227,9 @@ amounts as words. Filters: member, head, year, type. 50 rows a page.
 
 ## 9. Security and privacy
 
-- Encrypted heads: copies saved in the FVT1 format (`Fvt1`), one data key per store, each key
-  wrapped by **DPAPI** and by the **recovery passphrase** (16+ characters or 5+ words).
+- Sorted copies are never encrypted (owner, 16 Nov 2026). The app's own small data files
+  (members' numbers, saved PDF passwords, rules, folder choices, kept text) stay sealed, each
+  key wrapped by **DPAPI** and by the **recovery passphrase** once one is set.
 - Database and search index encrypted. Settings, members, identifiers, rules and passwords in
   sealed stores (`SealedJson`, `SealedLog`).
 - Backup file in the **FVB1** format (`VaultBackup`), restorable on another PC with the
@@ -268,3 +277,11 @@ Same rules as the phone app's `MEDICAL_SPEC.md`, `MONEY_SPEC.md` and Reminders s
 2. **Sorting mode:** Copy is the default (section 5). Move stays available as a setting.
 3. **Folders:** no folder is assumed or suggested; the owner selects every folder to scan and
    the destination (section 2).
+
+Owner decisions (16 Nov 2026):
+
+4. **No encryption of sorted files.** No encrypted heads and no "Encrypted" switch
+   (sections 4 and 9). Open point for the password-PDF screen: whether such a file is copied
+   as it is (still locked) or as an unlocked copy.
+5. **Photos & media template:** left to the builder; decided as written in section 4.
+6. **More heads:** Settings must let the owner add heads freely (section 4).

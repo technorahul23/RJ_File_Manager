@@ -23,18 +23,18 @@ object Templates {
     const val PHOTOS = "photos"
     const val CUSTOM = "custom"
 
-    private fun entries(own: List<String>, shared: List<String>, encrypted: Set<String>): List<Catalog.Entry> =
-        own.map { Catalog.Entry(Category(it), it in encrypted) } +
-            shared.map { Catalog.Entry(Category(it, home = true), it in encrypted) } +
-            Catalog.Entry(Categories.UNSORTED, true)
+    /** No head is encrypted (owner, 16 Nov 2026); the copied [Catalog.Entry] still has the field. */
+    private fun entries(own: List<String>, shared: List<String>): List<Catalog.Entry> =
+        own.map { Catalog.Entry(Category(it), false) } +
+            shared.map { Catalog.Entry(Category(it, home = true), false) } +
+            Catalog.Entry(Categories.UNSORTED, false)
 
     private fun work(): Catalog {
         val shared = { path: String -> "${Categories.HOME}/$path" }
         return Catalog(
             entries(
                 own = listOf("Finance/Invoices", "Finance/Purchase orders", "Contracts & Agreements", "Presentations", "Reports"),
-                shared = listOf("Finance/Expenses", "Finance/Payslips", "HR"),
-                encrypted = setOf("Contracts & Agreements", "Finance/Payslips", "HR")
+                shared = listOf("Finance/Expenses", "Finance/Payslips", "HR")
             ),
             emptyList(),
             listOf(
@@ -59,14 +59,14 @@ object Templates {
     }
 
     private fun photos(): Catalog = Catalog(
-        entries(own = emptyList(), shared = listOf("Photos", "Screenshots", "WhatsApp images", "Scans", "Videos"), encrypted = emptySet()),
+        entries(own = emptyList(), shared = listOf("Photos", "Screenshots", "WhatsApp images", "Scans", "Videos")),
         emptyList(), emptyList()
     )
 
-    private fun custom(): Catalog = Catalog(listOf(Catalog.Entry(Categories.UNSORTED, true)), emptyList(), emptyList())
+    private fun custom(): Catalog = Catalog(listOf(Catalog.Entry(Categories.UNSORTED, false)), emptyList(), emptyList())
 
     val ALL: List<Template> = listOf(
-        Template(FAMILY, "family") { Catalog.defaults() },
+        Template(FAMILY, "family") { Catalog.defaults(emptySet()) },
         Template(WORK, "clients") { work() },
         Template(PHOTOS, "people") { photos() },
         Template(CUSTOM, "people") { custom() }

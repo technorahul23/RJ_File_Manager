@@ -394,7 +394,7 @@ and status.
 Read CLAUDE.md, docs/SPEC.md (classifying, folder tree, naming) and the ported Classifier.
 Build sorting:
 
-- Settings: choose a folder template, then edit heads (add, rename, remove, encrypted on/off),
+- Settings: choose a folder template, then edit heads (add, rename, remove; no encryption, owner 16 Nov 2026),
   members (names, spellings in English and Hindi, identifiers stored as salted SHA-256 plus
   last 4), issuers and rules (any word, all words, exact phrase, regex, fuzzy). Removing a
   head or member never deletes files: ask where they go (another head or Other/Unsorted).
@@ -580,11 +580,11 @@ Read CLAUDE.md, ..\family-vault\docs\SECURITY_REVIEW.md and
 ..\family-vault\docs\SECURITY_REVIEW_INDEPENDENT_AUDIT.md. Apply every finding that fits a PC
 app, and:
 
-- Encrypted heads (default on for Identity, Medical, Tax, Bank Statements, Demat &
-  Investments): copies saved in the ported FVT1 format; database and index encrypted; keys
-  wrapped by DPAPI and by the recovery passphrase (16+ characters or 5+ words, said plainly
-  on screen).
-- Password PDFs are always saved encrypted, whatever the head.
+- NO encrypted heads (owner, 16 Nov 2026: sorted copies are always normal files; see
+  docs/SPEC.md section 13). Only the app's own data stays protected: database and index
+  encrypted; keys wrapped by DPAPI and by the recovery passphrase (16+ characters or 5+ words,
+  said plainly on screen).
+- Password PDFs: ask the owner whether the sorted copy stays locked or is saved unlocked.
 - Recovery: "Unlock with recovery passphrase" works on a new PC or a new Windows account,
   without the DPAPI key. Backup file in the FVB1 format, compatible with the phone app's
   backup where the content overlaps. Self-test: drop the DPAPI-wrapped keys and recover.

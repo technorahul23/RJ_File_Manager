@@ -36,9 +36,11 @@ All in `core/src/main/kotlin/familyvault/core/`. New on the PC, not copied.
 
 1. **Apply is built on the copied `SaveJob`** (copy → verify SHA-256 → record), not written
    anew. `VaultChanges` then moves saved copies when a head or member is renamed or removed.
-2. **Every copy is saved as a normal file for now**, even for a head marked "Encrypted". The
-   switch is kept and can be edited. Reason: no recovery passphrase screen exists until
-   Prompt 9, and rule 4 forbids keys that depend on this PC alone. The screen must say this.
+2. **No encrypted heads (owner, 16 Nov 2026: "I don't need encryption").** Every sorted copy
+   is a normal file. `SortService` has no "Encrypted" switch: do not put one in the routes or
+   on the screens. The app's own small data files stay sealed (members' numbers, rules, folder
+   choices, kept text); that needs nothing from the owner. `docs/SPEC.md` sections 4, 9 and 13
+   and Prompt 9 in `WEB_APP_BLUEPRINT.md` are changed to match.
 3. **Undo never deletes.** Originals come back from the Holding area. The run's copies go into
    the Holding area (reason "undo"). A copy is taken out only when its original is back with
    the same SHA-256 and the copy is unchanged; otherwise it stays.
@@ -51,8 +53,10 @@ All in `core/src/main/kotlin/familyvault/core/`. New on the PC, not copied.
    usual one; any other sender is known by its name, which must be in the document's text.
 7. **Templates:** the level above the heads is always the owner's own list (members, or
    clients and projects). The shared folder is called "Home (shared)" in every template (the
-   name is fixed in the copied code). **Photos & media has heads but no automatic sorting of
-   photos by date yet.** A template can be changed only while nothing is filed.
+   name is fixed in the copied code). A template can be changed only while nothing is filed.
+   **Photos & media: the owner left the decision to the builder (16 Nov 2026). Decided: build
+   automatic photo sorting in this prompt**, as written in `docs/SPEC.md` section 4. Not built
+   yet: see step 3 below.
 8. **Photos with fewer than 15 words and zip files are not in the plan** (counted only).
 9. Three new default rules for heads that had none (Property & Vehicle, Home appliances,
    Electronics). "Identity/Other ID" and "Contacts/Visiting cards" still have none.
@@ -77,27 +81,45 @@ All in `core/src/main/kotlin/familyvault/core/`. New on the PC, not copied.
    files and deletes none; one test through the real reading job with PDF and text files
    (`service.findReadSort()`, reader `DocumentReader(Ocr(NoOcr))` as in `ReadJobTest`).
    For tests build `SortService` as `SortChecks.run()` does (own key folder, own Holding folder).
-3. Server: `ServerContext` gets one `SortService.forApp(...)` and a folder picker hook
+3. Photo sorting for the "Photos & media" template (decision 7). Only when
+   `settings.template == Templates.PHOTOS`, in `SortService.onRead` for `DocType.PHOTO`:
+   name starts with "Screenshot" → `Screenshots`; name like `IMG-YYYYMMDD-WA…` →
+   `WhatsApp images`; 15 words or more → `Scans`; else `Photos/<Year>/<Month>` from the EXIF
+   date (`Pictures.kt` has it; check what `ReadTally` keeps), else the file's modified date.
+   The file keeps its own name. No member is needed here, and only here. Store it as a
+   `Classifier.Result` with `settled = RULES`, `memberIds` empty, `folder` and `fileName` set
+   by hand, `rule = "PHOTO:<kind>"`, so plan, Apply and Undo work unchanged. Mind two things:
+   `VaultChanges.refile` works the folder out again from the category, so keep photo results
+   out of it (or give them their own path); and the tests "nothing filed without a member"
+   must run with the Family template. Videos are not scanned or read yet: leave them.
+4. Server: `ServerContext` gets one `SortService.forApp(...)` and a folder picker hook
    (`() -> File?`). Routes under `/api/sort/`: setup, pick (kind: scan, protected,
-   destination), folder remove, mode, template, lists, head add/rename/remove/encrypted,
+   destination), folder remove, mode, template, lists, head add/rename/remove,
    member add/rename/spellings/number add/number remove/remove, issuer save/remove, rule
    save/remove, start, stop, status (counts only), plan (rows, 50 a page), apply, undo,
    correct. Add `SortChecks.all()` to `selfTests()`. A server test with a stub picker.
    **No path ever comes from the browser:** "Select folder" opens a dialog on the PC.
-4. App: the folder dialog (Swing `JFileChooser`, folders only, on top) passed to the server.
+5. App: the folder dialog (Swing `JFileChooser`, folders only, on top) passed to the server.
    None when headless (tests, `--self-test`).
-5. Web (plain; Prompt 7 polishes): Home (folders, "Find and sort my files", progress),
+6. Web (plain; Prompt 7 polishes): Home (folders, "Find and sort my files", progress),
    Review (ready / check these / done, change a file, Apply, Undo last run, the four counts),
-   Settings (folders and mode, template and heads, members, issuers and rules). All words in
+   Settings (folders and mode, template and heads, members, issuers and rules). The owner
+   asked plainly for **"Add a head"** (16 Nov 2026): any number of heads, under each member
+   or shared, with a place right there to add a rule for the new head. The Undo button needs
+   plain words under it (the owner found the idea unclear): "Your files go back to where they
+   were. The copies made by the last run are taken out and kept for 30 days." All words in
    `strings.ts`, including the seven `check_sort…` labels.
-6. `./gradlew build proveOffline`, then `:app:packageAppImage` and `--self-test`.
-7. `CHANGELOG.md`, `docs/SPEC.md` ("As built (Prompt 4)"), `docs/REUSE_MAP.md` port status,
+7. `./gradlew build proveOffline`, then `:app:packageAppImage` and `--self-test`.
+8. `CHANGELOG.md`, `docs/SPEC.md` ("As built (Prompt 4)"), `docs/REUSE_MAP.md` port status,
    this file. Push, open the PR, wait for the build, then "OK to merge".
-8. Tell the owner to open a fresh session to review the PR (it moves files: rule 3).
+9. Tell the owner to open a fresh session to review the PR (it moves files: rule 3).
 
 ### Known gaps to tell the owner
 
-- Password PDFs are listed under "Check these"; typing a password has no screen yet.
+- Password PDFs are listed under "Check these"; typing a password has no screen yet. Ask the
+  owner then: is the sorted copy the file as it is (still locked) or an unlocked copy? The
+  copied `SaveJob` saves the unlocked copy and always encrypts it, which the owner does not
+  want.
 - A document read in parts across a restart has no text kept: it is listed to check.
 - Learning a member's number from a correction (the phone had it) is not built.
 - The Holding area does not empty into the Recycle Bin yet (Prompt 5).
@@ -105,6 +127,18 @@ All in `core/src/main/kotlin/familyvault/core/`. New on the PC, not copied.
   this may take some seconds.
 - `Other\Former members` is not offered when removing a member (another member or
   Other/Unsorted only).
+
+### Building on this PC (changed 16 Nov 2026)
+
+The unpacked JDK 21 and WiX folders named under Prompt 3 below are **gone**: Windows cleaned
+that temporary folder overnight, so `env.sh` there no longer works. What works now:
+
+- Compiling and tests: Android Studio's Java 21, with Gradle offline. In Git Bash:
+  `export JAVA_HOME="/c/Program Files/Android/Android Studio/jbr"`, add its `bin` to `PATH`,
+  then `./gradlew :core:test --offline`. Do not set `JAVA_TOOL_OPTIONS` with it.
+- The installer (`packageAppImage`, `jpackage`) needs a full JDK 21 again. The downloads may
+  still be in that old folder (`jdk-dl\jdk21.zip`, `wix-dl\wix314-binaries.zip`); unpack
+  them somewhere that is not a temporary folder, or ask the owner to install Temurin JDK 21.
 
 ### Things learned
 

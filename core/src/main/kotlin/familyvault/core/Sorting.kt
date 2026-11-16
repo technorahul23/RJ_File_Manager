@@ -28,9 +28,8 @@ import kotlin.concurrent.thread
  * Paths, names and document data are kept in sealed stores and returned for the screen only.
  * Counts ([counts]) are the only thing a report gets.
  *
- * Encrypted heads: the "Encrypted" switch of a head is kept, but until the recovery passphrase
- * screens exist (Prompt 9) every copy is saved as a normal file, so nothing depends on this
- * PC's keys alone (rule 4).
+ * No encrypted heads (owner, 16 Nov 2026): every sorted copy is a normal file that opens in
+ * any program. The "Encrypted" switch of the copied code is not offered and never used.
  */
 class SortService(
     private val dataDir: File,
@@ -72,7 +71,7 @@ class SortService(
         ring = ring,
         fileBox = fileBox,
         groups = { groups.load() },
-        // Prompt 9 turns this on, together with the recovery passphrase screens (see the class comment).
+        // Owner, 16 Nov 2026: sorted copies are never encrypted.
         encrypted = { false }
     )
 
@@ -612,11 +611,15 @@ class SortService(
         return TemplateChange.OK
     }
 
-    fun addHead(name: String, shared: Boolean, encrypted: Boolean): String? = changes.addCategory(name, shared, encrypted).second
+    /**
+     * Adds a head, as many as the owner likes: "Pets", or "Medical/Dental" for a head inside
+     * another (up to three levels). [shared]: under "Home (shared)" instead of under each member.
+     * Returns its label, or null when the name is empty or already used.
+     */
+    fun addHead(name: String, shared: Boolean): String? = changes.addCategory(name, shared, false).second
     fun renameHead(label: String, name: String): Boolean = changes.renameCategory(label, name).ok
     /** The head's files go to [to] first (another head or `Other/Unsorted`); nothing is deleted. */
     fun removeHead(label: String, to: String): Boolean = changes.removeCategory(label, to).ok
-    fun setHeadEncrypted(label: String, on: Boolean): Boolean = changes.setEncrypted(label, on).ok
 
     fun addMember(name: String, spellings: List<String>): Boolean = changes.addMember(name, spellings).ok
     fun renameMember(id: String, name: String): Boolean = changes.renameMember(id, name).ok
