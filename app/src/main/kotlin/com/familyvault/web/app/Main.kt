@@ -18,7 +18,7 @@ fun main(args: Array<String>) {
     // Must be set before the first log line, so logback writes into the app data folder.
     System.setProperty("fv.logDir", paths.logs.toString())
 
-    val runtime = when (val result = AppRuntime.start(paths)) {
+    val runtime = when (val result = AppRuntime.start(paths, FolderDialog.orNull())) {
         is AppRuntime.StartResult.AlreadyRunning -> exitProcess(0) // the first copy opens the browser
         is AppRuntime.StartResult.Started -> result.runtime
     }

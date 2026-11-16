@@ -36,7 +36,8 @@ class AppRuntime private constructor(
     }
 
     companion object {
-        fun start(paths: AppPaths = AppPaths.default()): StartResult {
+        /** [pickFolder]: the "Select folder" dialog, or null when no window can be shown. */
+        fun start(paths: AppPaths = AppPaths.default(), pickFolder: (() -> java.io.File?)? = null): StartResult {
             paths.ensureCreated()
             val instance = SingleInstance(paths)
             if (!instance.tryAcquire()) {
@@ -51,7 +52,7 @@ class AppRuntime private constructor(
                     familyvault.core.PdfReader.clearScratch()
                 }
                 val token = SessionToken.create()
-                val server = FamilyVaultServer(paths, token)
+                val server = FamilyVaultServer(paths, token, pickFolder)
                 server.start()
                 return StartResult.Started(AppRuntime(paths, instance, server, token))
             } catch (e: Exception) {

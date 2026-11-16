@@ -30,6 +30,7 @@ import io.ktor.server.response.respondBytes
 import io.ktor.server.response.respondRedirect
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
+import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
 import kotlinx.coroutines.runBlocking
 import java.net.InetAddress
@@ -44,8 +45,26 @@ class ServerContext(
     /** Addresses the server is listening on, for the Diagnostics check. */
     val boundHosts: () -> List<String>,
     val version: String = appVersion(),
+    /**
+     * "Select folder": opens a folder dialog on this PC and returns what the owner picked, or
+     * null when cancelled. Null here when no dialog can be shown (tests, the packaged self-test).
+     * The page never sends a folder itself (docs/SPEC.md section 2).
+     */
+    val pickFolder: (() -> java.io.File?)? = null,
+    /** How sorting is made. Tests pass one with a Holding folder of its own. */
+    private val makeSorting: (familyvault.core.AppContext) -> familyvault.core.SortService = { familyvault.core.SortService.forApp(it) },
 ) {
     val guard = LocalhostGuard(token, port)
+
+    private val sortingLazy = lazy { makeSorting(familyvault.core.AppContext(paths.root.toFile())) }
+
+    /** Sorting into folders (Prompt 4). Made on first use. */
+    val sorting: familyvault.core.SortService get() = sortingLazy.value
+
+    /** Stops the background work when the app quits; the next start carries on from the checkpoints. */
+    fun close() {
+        if (sortingLazy.isInitialized()) sortingLazy.value.close()
+    }
 
     fun selfTests(): List<SelfTest> = listOf(
         CoreSelfTests.appFolders(paths),
@@ -68,7 +87,9 @@ class ServerContext(
         familyvault.core.CoreChecks.copiedRules(),
         familyvault.core.CoreChecks.windowsKeys(),
         // The reader: made-up files of every type are read, with real text recognition.
-    ) + familyvault.core.ReadChecks.all(paths.root.resolve("tessdata").toFile())
+    ) + familyvault.core.ReadChecks.all(paths.root.resolve("tessdata").toFile()) +
+        // Sorting: made-up documents are planned, applied and undone in a temporary folder.
+        familyvault.core.SortChecks.all()
 
     companion object {
         fun appVersion(): String {
@@ -172,7 +193,11 @@ fun Application.familyVaultModule(ctx: ServerContext) {
                 ),
             )
         }
+        SortApi(ctx).install(this)
         get("/api/{...}") {
+            call.respond(HttpStatusCode.NotFound, ErrorDto("notFound"))
+        }
+        post("/api/{...}") {
             call.respond(HttpStatusCode.NotFound, ErrorDto("notFound"))
         }
         // The built web app. Unknown page addresses get index.html so the page router works.
@@ -208,7 +233,12 @@ fun Application.familyVaultModule(ctx: ServerContext) {
  * Starts and stops the web server. It listens on 127.0.0.1 only, on a free port chosen by
  * Windows (rule 1).
  */
-class FamilyVaultServer(private val paths: AppPaths, private val token: SessionToken) {
+class FamilyVaultServer(
+    private val paths: AppPaths,
+    private val token: SessionToken,
+    /** See [ServerContext.pickFolder]. */
+    pickFolder: (() -> java.io.File?)? = null,
+) {
     private var server: EmbeddedServer<NettyApplicationEngine, NettyApplicationEngine.Configuration>? = null
 
     @Volatile
@@ -218,7 +248,7 @@ class FamilyVaultServer(private val paths: AppPaths, private val token: SessionT
     @Volatile
     private var hosts: List<String> = emptyList()
 
-    val context = ServerContext(paths, token, port = { port }, boundHosts = { hosts })
+    val context = ServerContext(paths, token, port = { port }, boundHosts = { hosts }, pickFolder = pickFolder)
 
     fun start(): Int {
         check(server == null) { "already started" }
@@ -232,6 +262,7 @@ class FamilyVaultServer(private val paths: AppPaths, private val token: SessionT
     }
 
     fun stop() {
+        context.close()
         server?.stop(gracePeriodMillis = 200, timeoutMillis = 2_000)
         server = null
     }
