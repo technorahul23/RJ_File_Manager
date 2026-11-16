@@ -2,6 +2,8 @@
 // changes: package name; android Context -> AppContext; KeystoreBox -> DpapiBox;
 // Grouper.OTHER/UNSORTED -> Folders; SaveJob.forApp takes the destination folder and read records
 // as parameters (were FolderSources and FilterJob) and has no share inbox (was SharedInbox).
+// Prompt 4 (PC): SaveJob.step can save a chosen part of the plan (`only`); a failed copy is tried
+// again after the owner asks; SavedFiles.State.UNDONE ("Undo last run"); no `.nomedia` files.
 package familyvault.core
 
 import org.json.JSONObject
@@ -125,8 +127,11 @@ class SavedFiles(private val log: SealedLog) {
     /**
      * DELETED: the original was deleted (the vault copy stays). T9: TRASHED, the copy was
      * removed from the vault into its Trash; ERASED, 30 days later, the copy was erased.
+     * PC (Prompt 4): DELETED also means the original was moved to the Holding area (Move mode);
+     * UNDONE, the copy was taken back by "Undo last run" (or the owner asked to try a failed copy
+     * again): the document counts as not saved and may be saved again.
      */
-    enum class State { PENDING, SAVED, FAILED, DELETED, TRASHED, ERASED }
+    enum class State { PENDING, SAVED, FAILED, DELETED, TRASHED, ERASED, UNDONE }
 
     data class Record(
         val id: String,
@@ -288,7 +293,8 @@ class SaveJob(
             if (!original.isFile || ReadRecord.keyOf(original) != r.key) return@filter false
             val mine = records.filter { it.path == r.path && it.key == r.key }
             // A copy the owner removed to the Trash (T9) is not saved again.
-            mine.none { it.state in HANDLED } && mine.count { it.state == SavedFiles.State.FAILED } < MAX_TRIES
+            // PC (Prompt 4): only the failures since the last undo or "try again" count.
+            mine.none { it.state in HANDLED } && mine.takeLastWhile { it.state == SavedFiles.State.FAILED }.size < MAX_TRIES
         }.map { it to pages[it.path] }
     }
 
@@ -313,10 +319,13 @@ class SaveJob(
         return (read?.tally?.unlocked == true || copies.indexed(original) != null) && copies.copyOf(original) == null
     }
 
-    /** Saves up to [maxItems] documents. True when nothing is left to save. */
-    fun step(maxItems: Int, deadlineMillis: Long, isStopped: () -> Boolean): Boolean {
+    /**
+     * Saves up to [maxItems] documents. True when nothing is left to save. PC (Prompt 4): [only]
+     * picks the documents of the plan the owner pressed Apply for.
+     */
+    fun step(maxItems: Int, deadlineMillis: Long, only: (Classifier.Result) -> Boolean = { true }, isStopped: () -> Boolean): Boolean {
         tidyCutOff()
-        val todo = waiting()
+        val todo = waiting().filter(only)
         if (todo.isEmpty()) return true
         val pages = reads()
         for ((n, r) in todo.withIndex()) {
@@ -325,7 +334,7 @@ class SaveJob(
             // Nothing is half-saved; the report shows the records that could not be opened.
             if (!synchronized(LOCK) { saveOne(r, pages[r.path]) }) return true
         }
-        return waiting().isEmpty()
+        return waiting().none(only)
     }
 
     /**
@@ -889,6 +898,8 @@ class SaveJob(
 
     companion object {
         const val FILE_KEY_ALIAS = "fv_vault_files"
+        /** PC: never true. */
+        private const val ANDROID_GALLERY = false
         const val ENCRYPTED_EXT = ".fvt"
         /** Attempts per document before it is left for the owner (shown in the report by reason). */
         const val MAX_TRIES = 3
@@ -940,8 +951,13 @@ class SaveJob(
             ) { lists.catalog().isEncrypted(it) }
         }
 
-        /** Puts an empty `.nomedia` in [dir] and every folder above it up to [root], so the gallery skips the vault. */
+        /**
+         * Android: puts an empty `.nomedia` in [dir] and every folder above it up to [root], so the
+         * gallery skips the vault. PC (Prompt 4): Windows has no such gallery, and the destination is
+         * the owner's own folder, so nothing is written there besides the copies.
+         */
         fun noMedia(root: File, dir: File) {
+            if (!ANDROID_GALLERY) return
             var at: File? = dir
             val stop = root.absoluteFile.parentFile
             while (at != null && at.absoluteFile != stop) {

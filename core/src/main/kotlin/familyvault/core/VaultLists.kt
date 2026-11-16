@@ -1,6 +1,6 @@
 // Copied from Family Vault vault/src/main/java/com/familyvault/app/VaultLists.kt at commit ae75b70;
 // changes: package name; android Context -> AppContext; Grouper.OTHER -> Folders.OTHER; uses the
-// partial VaultSettings port.
+// partial VaultSettings port. Prompt 4 (PC): replaceAll, for choosing a folder template.
 package familyvault.core
 
 import org.json.JSONArray
@@ -151,6 +151,15 @@ class VaultLists(
 
     fun removeRule(index: Int): Boolean = edit { c ->
         if (index !in c.rules.indices) null else Catalog(c.entries, c.issuers, c.rules.filterIndexed { i, _ -> i != index })
+    }
+
+    /**
+     * PC (Prompt 4): the whole catalog replaced at once, when the owner chooses a folder template.
+     * `Other/Unsorted` is added back by [parse] if the template left it out.
+     */
+    fun replaceAll(catalog: Catalog): Boolean = synchronized(lock) {
+        store.load() ?: return false
+        store.save(toJson(catalog))
     }
 
     // ---------------------------------------------------------------- storage

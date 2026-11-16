@@ -1,0 +1,784 @@
+package familyvault.core
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.Closeable
+import java.io.File
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.concurrent.thread
+
+/**
+ * Sorting into folders on the PC (Prompt 4, docs/SPEC.md sections 4 and 5). New on the PC; it
+ * drives the code copied from the Android app and adds what the phone did not have:
+ *
+ * - **Plan, then apply.** "Find and sort my files" finds, reads and classifies ([Classifier],
+ *   rules first). That gives a plan ([plan]): each file, where it would go, why. Nothing is
+ *   copied or moved until the owner presses Apply ([apply]).
+ * - **Copy or Move.** Apply copies each file into its folder and checks the copy's SHA-256
+ *   ([SaveJob]). In Move mode the original then goes to the Holding area ([HoldingArea]),
+ *   after the copy and the original are checked once more. Never a delete.
+ * - **Undo.** Every Apply is one journal entry; [undoLast] puts the originals back and takes
+ *   that run's copies out (into the Holding area, never deleted).
+ * - **Learning.** A correction in Review can be kept as the owner's rule ([correct]).
+ *
+ * A file is in the plan as "ready" only when the classifier filed it, which needs a member
+ * match; everything else is listed to check and is never copied by Apply.
+ *
+ * Paths, names and document data are kept in sealed stores and returned for the screen only.
+ * Counts ([counts]) are the only thing a report gets.
+ *
+ * Encrypted heads: the "Encrypted" switch of a head is kept, but until the recovery passphrase
+ * screens exist (Prompt 9) every copy is saved as a normal file, so nothing depends on this
+ * PC's keys alone (rule 4).
+ */
+class SortService(
+    private val dataDir: File,
+    private val ring: KeyRing,
+    fileBox: DpapiBox,
+    /** Made on first use: loading the text recognition is slow. */
+    makeReader: () -> DocumentReader,
+    private val holdingRootFor: (File) -> File? = { HoldingArea.driveHolding(it) }
+) : Closeable {
+
+    private fun box(alias: String) = RecoverableBox(alias, ring)
+    private fun secret(name: String) = File(dataDir, "secrets/$name")
+
+    // The same files as each class's own forApp(), so later prompts find the same data.
+    val members = Members(SealedJson(secret("members.bin"), box(Members.KEY_ALIAS)))
+    val ownerRules = OwnerRules(SealedJson(secret("owner-rules.bin"), box(OwnerRules.KEY_ALIAS)))
+    val lists = VaultLists(SealedJson(secret("vault-lists.bin"), box(VaultLists.KEY_ALIAS)))
+    val settings = SortSettings(SealedJson(secret("sort-settings.bin"), box(SortSettings.KEY_ALIAS)))
+    private val results = ClassResults(SealedLog(secret("class-results.log"), box(ClassResults.KEY_ALIAS)))
+    private val texts = DocTexts(File(dataDir, "secrets/texts"), box(DocTexts.KEY_ALIAS))
+    private val groups = GroupStore(SealedJson(secret("groups.bin"), box(GroupStore.KEY_ALIAS)))
+    private val journal = SealedLog(secret("sort-journal.log"), box(JOURNAL_ALIAS), sync = true)
+    val holding = HoldingArea(SealedLog(File(dataDir, "holding-index/holding.log"), box(HoldingArea.KEY_ALIAS), sync = true), holdingRootFor)
+    val board = JobBoard(File(dataDir, "jobs/board.json"))
+    val classifier = Classifier(members, ownerRules, lists)
+
+    private val readDir = File(dataDir, "jobs/reading")
+    private val readerLazy = lazy(makeReader)
+    private val readJobLazy = lazy { ReadJob(readDir, readerLazy.value, board, onFinished = ::onRead) }
+    private val watchdog = Watchdog(board)
+
+    private val job = SaveJob(
+        // Before a destination is chosen there is no folder to save into; no copy is inside this one.
+        vaultRoot = { settings.destination?.let { File(it) } ?: File(dataDir, "no-destination") },
+        results = results,
+        reads = { readRecords() },
+        copies = UnlockedCopies(File(dataDir, "unlocked"), box(UnlockedCopies.KEY_ALIAS)),
+        saved = SavedFiles(SealedLog(secret("vault-saved.log"), box(SavedFiles.KEY_ALIAS), sync = true)),
+        ring = ring,
+        fileBox = fileBox,
+        groups = { groups.load() },
+        // Prompt 9 turns this on, together with the recovery passphrase screens (see the class comment).
+        encrypted = { false }
+    )
+
+    /** True while a rule change may also move files that are planned but not copied yet. */
+    @Volatile private var plannedToo = true
+
+    private val changes = VaultChanges(members, ownerRules, lists, results, classifier, job, groups) {
+        invalidate()
+        reclassify(plannedToo)
+    }
+
+    // ---------------------------------------------------------------- results, kept in memory
+
+    private val lock = Any()
+    private var latest: LinkedHashMap<String, Classifier.Result>? = null
+
+    private fun latestResults(): LinkedHashMap<String, Classifier.Result> = synchronized(lock) {
+        latest ?: LinkedHashMap(results.latest().first).also { latest = it }
+    }
+
+    private fun invalidate() = synchronized(lock) { latest = null }
+
+    /** Writes [r] unless it says the same as the last result for that file. */
+    private fun store(r: Classifier.Result): Boolean = synchronized(lock) {
+        val map = latestResults()
+        if (map[r.path]?.toJson()?.similar(r.toJson()) == true) return true
+        if (!results.add(r)) return false
+        map[r.path] = r
+        true
+    }
+
+    /** The reading outcomes, without loading the text recognition just to look at them. */
+    private fun readRecords(): Map<String, ReadRecord> {
+        if (readJobLazy.isInitialized()) return readJobLazy.value.records()
+        val out = LinkedHashMap<String, ReadRecord>()
+        val file = File(readDir, "reads.jsonl")
+        if (file.exists()) file.forEachLine { line -> ReadJob.parseLine(line)?.let { out[it.path] = it } }
+        return out
+    }
+
+    private fun savedRecords(): Collection<SavedFiles.Record> = job.saved.latest().first.values
+
+    // ---------------------------------------------------------------- classifying
+
+    /** Called by the reading job for every finished document; [text] stays in memory. */
+    private fun onRead(record: ReadRecord, text: String?) {
+        if (record.status != ReadStatus.READ) return
+        if (record.type == DocType.ZIP) return
+        val key = "${record.size}:${record.modified}"
+        val whole = text ?: texts.get(record.path, key)
+        if (record.type == DocType.PHOTO) {
+            // Spec section 3: a picture with fewer than 15 words is a photo, not a document.
+            if (whole == null || Ocr.wordCount(whole) < PHOTO_WORDS) return
+        }
+        if (whole != null) texts.put(record.path, key, whole)
+        // Read in parts across a restart and its text is gone: listed to check, never guessed.
+        classifyAndStore(record.path, key, whole.orEmpty())
+    }
+
+    /** For tests and Diagnostics: a document's text handed in directly, as the reading job would. */
+    fun sortText(file: File, text: String): Classifier.Result? {
+        val key = ReadRecord.keyOf(file)
+        texts.put(file.path, key, text)
+        classifyAndStore(file.path, key, text)
+        return latestResults()[file.path]
+    }
+
+    private fun classifyAndStore(path: String, key: String, text: String, keep: Set<Pair<String, String>>? = null) {
+        val before = latestResults()[path]
+        if (before != null && before.key == key) {
+            // The owner's own choice and files already in their folder are not sorted again.
+            if (before.settled == Classifier.Settled.OWNER) return
+            if ((keep ?: handledKeys()).contains(path to key)) return
+        }
+        store(classifier.classify(path, key, text))
+    }
+
+    private fun handledKeys(): Set<Pair<String, String>> =
+        savedRecords().filter { it.state in HANDLED }.map { it.path to it.key }.toSet()
+
+    /**
+     * Tries the rules again (spec section 5: whenever members, numbers or rules change): every
+     * waiting document, and with [planned] the ones filed by rules but not copied yet. The
+     * owner's own choices and files already in their folders stay.
+     */
+    fun reclassify(planned: Boolean = true): Int {
+        val keep = handledKeys()
+        var changed = 0
+        for (r in latestResults().values.toList()) {
+            val again = r.settled == Classifier.Settled.WAITING || r.settled == Classifier.Settled.CHECK ||
+                (planned && r.settled == Classifier.Settled.RULES && (r.path to r.key) !in keep)
+            if (!again) continue
+            val text = texts.get(r.path, r.key) ?: continue
+            val next = classifier.classify(r.path, r.key, text)
+            if (!next.toJson().similar(r.toJson()) && store(next)) changed++
+        }
+        return changed
+    }
+
+    // ---------------------------------------------------------------- the plan
+
+    enum class RowState { READY, CHECK, DONE }
+
+    /** One file in the plan. For the screen only: it holds a path and document data. */
+    class Row(
+        val path: String,
+        val key: String,
+        val state: RowState,
+        /** Where it would go (READY) or where its copy is (DONE). */
+        val to: String?,
+        val result: Classifier.Result?,
+        val memberNames: List<String>,
+        /** HIGH, MEDIUM, LOW, or OWNER for the owner's own choice. */
+        val confidence: String,
+        /** For CHECK: a code saying why it was not filed. */
+        val check: String,
+        /** DONE in Move mode: the original is in the Holding area. */
+        val originalHeld: Boolean
+    )
+
+    /** Counts for the report (spec section 5). Counts only. */
+    class Counts(val byRules: Int, val byAi: Int, val byOwner: Int, val waiting: Int, val ready: Int, val done: Int, val notDocuments: Int)
+
+    /** The plan: every file that was read, with where it would go or why it waits. */
+    fun plan(): List<Row> {
+        val root = settings.destination?.let { File(it) }
+        val reads = readRecords()
+        val byDoc = savedRecords().groupBy { it.path to it.key }
+        val names = members.all().associate { it.id to it.name }
+        val taken = hashSetOf<String>()
+        val rows = mutableListOf<Row>()
+        val seen = hashSetOf<String>()
+        for (r in latestResults().values.toList()) {
+            seen += r.path
+            val mine = byDoc[r.path to r.key].orEmpty()
+            val kept = mine.lastOrNull { it.inVault }
+            val who = r.memberIds.mapNotNull { names[it] }
+            if (kept != null) {
+                rows += Row(r.path, r.key, RowState.DONE, kept.saved, r, who, confidence(r), "", kept.state == SavedFiles.State.DELETED)
+                continue
+            }
+            val file = File(r.path)
+            // Gone or changed since it was read: the next run reads it again.
+            if (!file.isFile || ReadRecord.keyOf(file) != r.key) continue
+            if (mine.any { it.state == SavedFiles.State.TRASHED || it.state == SavedFiles.State.ERASED }) continue
+            if (r.filed && r.folder != null && r.fileName != null) {
+                val failures = mine.takeLastWhile { it.state == SavedFiles.State.FAILED }
+                rows += if (failures.size >= SaveJob.MAX_TRIES) {
+                    Row(r.path, r.key, RowState.CHECK, null, r, who, confidence(r), COPY_FAILED, false)
+                } else {
+                    Row(r.path, r.key, RowState.READY, root?.let { preview(it, r, taken) }, r, who, confidence(r), "", false)
+                }
+            } else {
+                rows += Row(r.path, r.key, RowState.CHECK, null, r, who, confidence(r), whyNot(r), false)
+            }
+        }
+        // Files the reader could not finish: password PDFs, books, long or damaged files.
+        for ((path, read) in reads) {
+            if (path in seen || !read.status.toCheck || !File(path).isFile) continue
+            rows += Row(path, "${read.size}:${read.modified}", RowState.CHECK, null, null, emptyList(), "LOW", read.status.name, false)
+        }
+        return rows
+    }
+
+    fun counts(rows: List<Row> = plan()): Counts {
+        fun settled(s: Classifier.Settled) = rows.count { it.state != RowState.CHECK && it.result?.settled == s }
+        val known = latestResults().keys
+        return Counts(
+            byRules = settled(Classifier.Settled.RULES),
+            byAi = settled(Classifier.Settled.GEMMA),
+            byOwner = settled(Classifier.Settled.OWNER),
+            waiting = rows.count { it.state == RowState.CHECK },
+            ready = rows.count { it.state == RowState.READY },
+            done = rows.count { it.state == RowState.DONE },
+            notDocuments = readRecords().values.count { it.status == ReadStatus.READ && it.path !in known }
+        )
+    }
+
+    /** The name the copy would get: `_2`, `_3` when taken on the disk or by an earlier row of this plan. */
+    private fun preview(root: File, r: Classifier.Result, taken: MutableSet<String>): String {
+        val dir = File(root, SaveJob.safePath(r.folder!!))
+        val name = SaveJob.safeName(r.fileName!!)
+        val dot = name.lastIndexOf('.')
+        val stem = if (dot > 0) name.substring(0, dot) else name
+        val ext = if (dot > 0) name.substring(dot) else ""
+        var file = File(dir, name)
+        var n = 2
+        while (file.exists() || !taken.add(file.path.lowercase())) file = File(dir, "${stem}_${n++}$ext")
+        return file.path
+    }
+
+    private fun confidence(r: Classifier.Result): String = when {
+        r.settled == Classifier.Settled.OWNER -> "OWNER"
+        !r.filed -> "LOW"
+        r.memberBy == "identifier" && r.score >= 3 -> "HIGH"
+        else -> "MEDIUM"
+    }
+
+    private fun whyNot(r: Classifier.Result): String = when {
+        r.settled == Classifier.Settled.NOT_PERSONAL -> "NOT_PERSONAL"
+        // The classifier answers "to check" only for a document with no text at all.
+        r.settled == Classifier.Settled.CHECK && r.memberIds.isEmpty() && r.category == null -> "NO_TEXT"
+        Classifier.BLANK_FORM in r.negatives -> "BLANK_FORM"
+        r.memberIds.isEmpty() && r.negatives.isNotEmpty() -> "ADVERT"
+        r.memberIds.isEmpty() -> "NO_MEMBER"
+        r.category == null || r.folder == null -> "NO_HEAD"
+        else -> "NOT_SURE"
+    }
+
+    // ---------------------------------------------------------------- apply
+
+    /** One Apply, as the journal has it. */
+    class Run(
+        val id: String,
+        val mode: SortSettings.Mode,
+        val root: String,
+        val startedAt: Long,
+        val targets: Set<Pair<String, String>>,
+        /** Folders this run made, so an undo can take the empty ones away again. */
+        val dirs: List<String>
+    ) {
+        var finishedAt = 0L
+        var undoneAt = 0L
+        var copied = 0
+        var moved = 0
+        var failed = 0
+    }
+
+    /** [refused]: why nothing was done, or empty. The rest are counts. */
+    class Applied(val refused: String, val copied: Int = 0, val moved: Int = 0, val failed: Int = 0, val keptInPlace: Int = 0)
+
+    class Undone(val refused: String, val copiesRemoved: Int = 0, val originalsRestored: Int = 0, val leftInPlace: Int = 0)
+
+    private val working = AtomicBoolean(false)
+    @Volatile var applyDone = 0
+        private set
+    @Volatile var applyTotal = 0
+        private set
+    @Volatile var lastApplied: Applied? = null
+        private set
+    val isApplying: Boolean get() = working.get()
+
+    /** Every Apply so far, oldest first. */
+    fun runs(): List<Run> {
+        val out = linkedMapOf<String, Run>()
+        for (o in journal.readAll().first) {
+            val id = o.optString("run")
+            when (o.optString("type")) {
+                "start" -> {
+                    val t = o.optJSONArray("targets") ?: JSONArray()
+                    val d = o.optJSONArray("dirs") ?: JSONArray()
+                    out[id] = Run(
+                        id, runCatching { SortSettings.Mode.valueOf(o.optString("mode")) }.getOrDefault(SortSettings.Mode.COPY),
+                        o.optString("root"), o.optLong("at"),
+                        (0 until t.length()).map { t.getJSONObject(it).let { e -> e.optString("path") to e.optString("key") } }.toSet(),
+                        (0 until d.length()).map { d.getString(it) }
+                    )
+                }
+                "end" -> out[id]?.apply {
+                    finishedAt = o.optLong("at"); copied = o.optInt("copied"); moved = o.optInt("moved"); failed = o.optInt("failed")
+                }
+                "undone" -> out[id]?.undoneAt = o.optLong("at")
+            }
+        }
+        return out.values.toList()
+    }
+
+    /** The run "Undo last run" would undo: the latest one not undone yet. */
+    fun lastRun(): Run? = runs().lastOrNull { it.undoneAt == 0L }
+
+    /** Starts [apply] in the background. False when it could not start; [lastApplied] says why. */
+    fun applyAsync(paths: Set<String>? = null): Boolean {
+        precheck()?.let {
+            lastApplied = Applied(it)
+            return false
+        }
+        thread(isDaemon = true, name = "sort-apply") { apply(paths) }
+        return true
+    }
+
+    private fun precheck(): String? = when {
+        settings.destination?.let { File(it).isDirectory } != true -> NO_DESTINATION
+        isFinding -> READING
+        working.get() -> RUNNING
+        else -> null
+    }
+
+    /**
+     * Copies the plan's ready files (all, or only [paths]) into their folders and checks each
+     * copy; in Move mode each original then goes to the Holding area. Runs only when the owner
+     * pressed Apply. One journal entry for the whole run.
+     */
+    fun apply(paths: Set<String>? = null, isStopped: () -> Boolean = { false }): Applied {
+        precheck()?.let { return Applied(it).also { a -> lastApplied = a } }
+        if (!working.compareAndSet(false, true)) return Applied(RUNNING).also { lastApplied = it }
+        try {
+            val root = File(settings.destination!!)
+            // Pressing Apply again is the owner asking to try failed copies once more.
+            retryFailed(paths)
+            val ready = plan().filter { it.state == RowState.READY && (paths == null || it.path in paths) }
+            if (ready.isEmpty()) return Applied("").also { lastApplied = it }
+            val targets = ready.map { it.path to it.key }.toSet()
+            val mode = settings.mode
+            val runId = UUID.randomUUID().toString()
+            val startedAt = System.currentTimeMillis()
+            val start = JSONObject().put("type", "start").put("run", runId).put("mode", mode.name).put("root", root.path).put("at", startedAt)
+                .put("targets", JSONArray(targets.map { JSONObject().put("path", it.first).put("key", it.second) }))
+                .put("dirs", JSONArray(newFolders(root, ready)))
+            // On the disk before the first copy, so an undo knows what this run was to do.
+            if (!journal.append(start)) return Applied(NOT_SAVED).also { lastApplied = it }
+            applyDone = 0
+            applyTotal = targets.size
+            board.start(Job.SAVING)
+            fun made() = savedRecords().filter { (it.path to it.key) in targets && it.state == SavedFiles.State.SAVED && it.savedAt >= startedAt }
+            var finished = false
+            while (!finished && !isStopped()) {
+                finished = job.step(STEP, Long.MAX_VALUE, only = { (it.path to it.key) in targets }) { isStopped() }
+                applyDone = made().size
+                board.moved(Job.SAVING, applyDone, applyTotal)
+            }
+            val copies = made()
+            var moved = 0
+            var kept = 0
+            if (mode == SortSettings.Mode.MOVE) {
+                for (r in copies) {
+                    if (isStopped()) break
+                    if (moveOriginal(r, runId)) moved++ else kept++
+                    board.moved(Job.SAVING, applyDone, applyTotal)
+                }
+            }
+            val failed = targets.size - copies.size
+            journal.append(
+                JSONObject().put("type", "end").put("run", runId).put("at", System.currentTimeMillis())
+                    .put("copied", copies.size).put("moved", moved).put("failed", failed)
+            )
+            board.finish(Job.SAVING, resultA = copies.size, resultB = failed)
+            return Applied("", copies.size, moved, failed, kept).also { lastApplied = it }
+        } catch (e: Exception) {
+            board.problem(Job.SAVING, JobBoard.describe(e))
+            board.stopped(Job.SAVING)
+            return Applied(FAILED).also { lastApplied = it }
+        } finally {
+            working.set(false)
+        }
+    }
+
+    /** Folders under [root] that the run will have to make. */
+    private fun newFolders(root: File, ready: List<Row>): List<String> {
+        val out = linkedSetOf<String>()
+        for (row in ready) {
+            var dir = row.to?.let { File(it).parentFile }
+            while (dir != null && dir != root && SaveJob.isInside(dir, root) && !dir.exists()) {
+                out += dir.path
+                dir = dir.parentFile
+            }
+        }
+        return out.toList()
+    }
+
+    /** A document whose copy failed [SaveJob.MAX_TRIES] times gets a fresh set of tries. */
+    private fun retryFailed(paths: Set<String>?) {
+        val byDoc = savedRecords().groupBy { it.path to it.key }
+        for ((doc, mine) in byDoc) {
+            if (paths != null && doc.first !in paths) continue
+            if (mine.any { it.state in HANDLED } || mine.takeLastWhile { it.state == SavedFiles.State.FAILED }.size < SaveJob.MAX_TRIES) continue
+            job.saved.add(SavedFiles.Record(UUID.randomUUID().toString(), doc.first, doc.second, SavedFiles.State.UNDONE, reason = "retry"))
+        }
+    }
+
+    /**
+     * Move mode: the original goes to the Holding area, only after its copy is read from the disk
+     * again and matches, and the original is still the file that was copied. A file in a
+     * protected folder stays where it is (copy only). False when it stayed.
+     */
+    private fun moveOriginal(record: SavedFiles.Record, runId: String): Boolean = synchronized(SaveJob.lock()) {
+        val original = File(record.path)
+        if (settings.isProtected(original)) return false
+        val r = job.saved.latest().first[record.id]?.takeIf { it.state == SavedFiles.State.SAVED } ?: return false
+        if (!job.verifySaved(r) || ReadRecord.keyOf(original) != r.key) return false
+        val entry = holding.put(original, "sorted", runId, expectedSha = r.originalSha) ?: return false
+        if (!job.saved.add(r.copy(state = SavedFiles.State.DELETED, deletedAt = System.currentTimeMillis()))) {
+            holding.restore(entry.id)
+            return false
+        }
+        true
+    }
+
+    // ---------------------------------------------------------------- undo
+
+    /**
+     * "Undo last run": every original the run moved comes back to its place, and every copy the
+     * run made goes out of the destination into the Holding area. A copy is taken out only when
+     * its original is back (or still there) with the same fingerprint and the copy itself is
+     * unchanged; otherwise it is left where it is, so nothing can be lost. Nothing is deleted.
+     */
+    fun undoLast(): Undone {
+        if (isFinding) return Undone(READING)
+        if (!working.compareAndSet(false, true)) return Undone(RUNNING)
+        try {
+            val run = lastRun() ?: return Undone(NOTHING)
+            val heldByPath = holding.entries().values.filter { it.tag == run.id && it.state == HoldingArea.State.HELD }.associateBy { it.original }
+            var removed = 0
+            var restored = 0
+            var left = 0
+            val theirs = savedRecords().filter { (it.path to it.key) in run.targets && it.inVault && it.savedAt >= run.startedAt }
+            for (record in theirs) {
+                synchronized(SaveJob.lock()) {
+                    var r = record
+                    val original = File(r.path)
+                    heldByPath[original.absolutePath]?.let { entry ->
+                        if (holding.restore(entry.id)) {
+                            restored++
+                            r = r.copy(state = SavedFiles.State.SAVED, deletedAt = 0)
+                            job.saved.add(r)
+                        }
+                    }
+                    val originalBack = original.isFile && runCatching { sha256Of(original) == r.originalSha }.getOrDefault(false)
+                    val copy = File(r.saved)
+                    when {
+                        // The original is not safely back: its copy stays, it may be the only one.
+                        !originalBack -> left++
+                        !copy.exists() -> job.saved.add(r.copy(state = SavedFiles.State.UNDONE))
+                        // Changed since it was saved: not this run's copy any more.
+                        !job.verifySaved(r) -> left++
+                        else -> {
+                            val entry = holding.put(copy, "undo", "undo:${run.id}", expectedSha = if (r.encrypted) null else r.sha256)
+                            if (entry == null) {
+                                left++
+                            } else if (!job.saved.add(r.copy(state = SavedFiles.State.UNDONE))) {
+                                holding.restore(entry.id)
+                                left++
+                            } else {
+                                removed++
+                            }
+                        }
+                    }
+                }
+            }
+            // Folders the run made, deepest first. A folder with anything in it is not removed.
+            val root = File(run.root)
+            for (path in run.dirs.sortedByDescending { it.length }) {
+                val dir = File(path)
+                if (dir.isDirectory && dir != root && SaveJob.isInside(dir, root)) dir.delete()
+            }
+            journal.append(
+                JSONObject().put("type", "undone").put("run", run.id).put("at", System.currentTimeMillis())
+                    .put("removed", removed).put("restored", restored).put("left", left)
+            )
+            return Undone("", removed, restored, left)
+        } catch (e: Exception) {
+            return Undone(FAILED)
+        } finally {
+            working.set(false)
+        }
+    }
+
+    // ---------------------------------------------------------------- the owner's corrections
+
+    enum class Corrected { OK, OK_RULE_SAVED, OK_RULE_NOT_FOUND, UNKNOWN_FILE, UNKNOWN_MEMBER, UNKNOWN_HEAD, NOT_SAVED }
+
+    /**
+     * The owner files one document by hand in Review. With [remember] and a sender's name, the
+     * choice is kept as the owner's rule "always file this sender under this head" (spec
+     * section 5, learning), and the waiting documents are tried again with it.
+     */
+    fun correct(path: String, memberId: String, head: String, issuerName: String?, remember: Boolean): Corrected {
+        if (members.byId(memberId)?.former != false) return Corrected.UNKNOWN_MEMBER
+        val label = lists.catalog().byLabel(head)?.let { Categories.label(it) } ?: return Corrected.UNKNOWN_HEAD
+        val before = latestResults()[path] ?: readRecords()[path]?.let {
+            Classifier.Result(path, "${it.size}:${it.modified}", Classifier.Settled.CHECK, emptyList(), "", null, null, null, null, null, 0, emptyList(), emptyList(), null, null)
+        } ?: return Corrected.UNKNOWN_FILE
+        val name = issuerName?.trim()?.takeIf { it.isNotEmpty() }
+        val inFolder = savedRecords().lastOrNull { it.path == path && it.key == before.key && it.inVault }
+        val filed = if (inFolder != null) {
+            // Already in its folder: the copy moves with the choice.
+            plannedToo = false
+            try {
+                changes.moveDocument(before, memberId, label).ok
+            } finally {
+                plannedToo = true
+            }
+        } else {
+            Correction(classifier, members, ownerRules, results).apply(before, memberId, label, name, null, rememberSender = false, numbersToLearn = emptyList())
+        }
+        if (!filed) return Corrected.NOT_SAVED
+        val learned = if (remember && name != null) rememberSender(name, label, texts.get(path, before.key).orEmpty()) else null
+        invalidate()
+        reclassify()
+        return when (learned) {
+            null -> Corrected.OK
+            true -> Corrected.OK_RULE_SAVED
+            false -> Corrected.OK_RULE_NOT_FOUND
+        }
+    }
+
+    /**
+     * "Always file [name] under [label]." A sender on the issuers list gets that head as its
+     * usual one; any other sender is known by its name as written in the document, so the
+     * name must be in [text].
+     */
+    private fun rememberSender(name: String, label: String, text: String): Boolean {
+        val catalog = lists.catalog()
+        val index = catalog.issuers.indexOfFirst { it.name.equals(name, ignoreCase = true) }
+        if (index >= 0) {
+            val issuer = catalog.issuers[index]
+            return lists.setIssuer(index, VaultLists.withCategory(issuer, label)) && ownerRules.addSender(issuer.name, issuer.name, label)
+        }
+        if (!text.contains(name, ignoreCase = true)) return false
+        return ownerRules.addSender(name, name, label)
+    }
+
+    /** What Review offers when the owner corrects [path]: the sender found, or the document's first line. */
+    fun senderHint(path: String): String {
+        val r = latestResults()[path] ?: return ""
+        r.issuer?.let { return it }
+        return texts.get(path, r.key)?.lineSequence()?.map { it.trim() }?.firstOrNull { it.length in 3..60 }.orEmpty()
+    }
+
+    // ---------------------------------------------------------------- settings
+
+    enum class TemplateChange { OK, UNKNOWN, FILES_SORTED, NOT_SAVED }
+
+    /**
+     * The owner chooses a folder template. Once files are filed the heads are edited one by one
+     * instead, so no filed document is left pointing at a head that is gone.
+     */
+    fun chooseTemplate(id: String): TemplateChange {
+        val template = Templates.byId(id) ?: return TemplateChange.UNKNOWN
+        val first = settings.template.isEmpty() && id == Templates.FAMILY && !lists.edited()
+        if (!first) {
+            if (latestResults().values.any { it.filed } || savedRecords().any { it.inVault }) return TemplateChange.FILES_SORTED
+            if (!lists.replaceAll(template.catalog())) return TemplateChange.NOT_SAVED
+        }
+        if (!settings.setTemplate(id)) return TemplateChange.NOT_SAVED
+        invalidate()
+        reclassify()
+        return TemplateChange.OK
+    }
+
+    fun addHead(name: String, shared: Boolean, encrypted: Boolean): String? = changes.addCategory(name, shared, encrypted).second
+    fun renameHead(label: String, name: String): Boolean = changes.renameCategory(label, name).ok
+    /** The head's files go to [to] first (another head or `Other/Unsorted`); nothing is deleted. */
+    fun removeHead(label: String, to: String): Boolean = changes.removeCategory(label, to).ok
+    fun setHeadEncrypted(label: String, on: Boolean): Boolean = changes.setEncrypted(label, on).ok
+
+    fun addMember(name: String, spellings: List<String>): Boolean = changes.addMember(name, spellings).ok
+    fun renameMember(id: String, name: String): Boolean = changes.renameMember(id, name).ok
+    fun setSpellings(id: String, spellings: List<String>): Boolean = changes.setSpellings(id, spellings).ok
+    fun addNumber(id: String, type: Members.IdType, raw: String): Boolean = changes.addNumber(id, type, raw).ok
+    fun removeNumber(id: String, index: Int): Boolean = changes.removeNumber(id, index).ok
+
+    /** The member's files go to [toMemberId], or to `Other/Unsorted` when null; nothing is deleted. */
+    fun removeMember(id: String, toMemberId: String?): Boolean {
+        // The files handed to someone else stay with them: only waiting files are tried again.
+        plannedToo = false
+        try {
+            val to = toMemberId?.let { VaultChanges.MemberTarget.ToMember(it) } ?: VaultChanges.MemberTarget.Unsorted
+            return changes.removeMember(id, to).ok
+        } finally {
+            plannedToo = true
+        }
+    }
+
+    fun saveIssuer(index: Int?, issuer: Categories.Issuer): Boolean = changes.setIssuer(index, issuer).ok
+    fun removeIssuer(index: Int): Boolean = changes.removeIssuer(index).ok
+    fun saveRule(index: Int?, rule: Categories.Rule): Boolean = changes.setRule(index, rule).ok
+    fun removeRule(index: Int): Boolean = changes.removeRule(index).ok
+    fun removeSender(index: Int): Boolean = changes.removeSender(index).ok
+    fun removePhrase(index: Int): Boolean = changes.removePhrase(index).ok
+
+    /** How many documents are filed under each head now. Counts only. */
+    fun filesPerHead(): Map<String, Int> =
+        latestResults().values.filter { it.filed && it.category != null }.groupingBy { it.category!! }.eachCount()
+
+    // ---------------------------------------------------------------- find, read, sort
+
+    enum class Phase { IDLE, FINDING, READING, SORTING, DONE, STOPPED, FAILED }
+
+    private val finding = AtomicBoolean(false)
+    @Volatile private var stopRequested = false
+    @Volatile var phase = Phase.IDLE
+        private set
+    @Volatile var found = 0
+        private set
+    /** An error's class and system code only, never a path or text ([SafeText]). */
+    @Volatile var problem = ""
+        private set
+    val isFinding: Boolean get() = finding.get()
+
+    /** Reading progress: counts only. Null before the first run in this session. */
+    fun readProgress(): ReadJob.Progress? = if (readJobLazy.isInitialized()) readJobLazy.value.progress() else null
+
+    /** Empty when the run started; else why not. */
+    fun start(): String {
+        if (settings.scanFolders.isEmpty()) return NO_FOLDER
+        if (working.get()) return RUNNING
+        if (!finding.compareAndSet(false, true)) return READING
+        stopRequested = false
+        problem = ""
+        phase = Phase.FINDING
+        found = 0
+        thread(isDaemon = true, name = "sort-run") {
+            try {
+                phase = findReadSort()
+            } catch (e: Throwable) {
+                problem = SafeText.of(e)
+                phase = Phase.FAILED
+            } finally {
+                finding.set(false)
+            }
+        }
+        return ""
+    }
+
+    /** Stops at the next page; "Find and sort my files" carries on from there. */
+    fun stop() {
+        stopRequested = true
+        if (readJobLazy.isInitialized()) readJobLazy.value.pause()
+    }
+
+    /** Find, read, sort, in this thread. For the app's background run and for tests. */
+    fun findReadSort(): Phase {
+        phase = Phase.FINDING
+        holding.recover()
+        val folders = settings.scanFolders.map { File(it) }.filter { it.isDirectory }
+        // Never scanned: the destination, the Holding areas and the app's own data.
+        val skip = buildSet {
+            add(dataDir)
+            settings.destination?.let { add(File(it)) }
+            for (f in folders + listOfNotNull(settings.destination?.let { File(it) })) holdingRootFor(f)?.let { add(it) }
+        }
+        val scanner = FolderScanner(skip)
+        val files = mutableListOf<File>()
+        val source = hashMapOf<String, String>()
+        for (folder in folders) {
+            if (stopRequested) return Phase.STOPPED
+            val before = files.size
+            val result = scanner.scan(folder) { found = before + it }
+            files += result.candidates
+            for (c in result.candidates) source[c.path] = folder.name
+            found = files.size
+        }
+        phase = Phase.READING
+        val reading = readJobLazy.value
+        watchdog.register(Job.READING) { reading.restart { stopRequested } }
+        watchdog.start()
+        reading.plan(files, { source[it.path].orEmpty() })
+        var done = reading.run { stopRequested }
+        // The watchdog may have started the reading again on its own thread: wait for that one.
+        while (!done && !stopRequested) {
+            Thread.sleep(WAIT_MS)
+            if (!reading.isRunning) done = reading.run { stopRequested }
+        }
+        if (!done) return Phase.STOPPED
+        phase = Phase.SORTING
+        sweep()
+        return Phase.DONE
+    }
+
+    /** Documents read earlier whose result is missing, then the rules once more for what waits. */
+    private fun sweep() {
+        val keep = handledKeys()
+        for ((path, record) in readRecords()) {
+            if (record.status != ReadStatus.READ) continue
+            val key = "${record.size}:${record.modified}"
+            if (latestResults()[path]?.key == key) continue
+            val text = texts.get(path, key) ?: continue
+            classifyAndStore(path, key, text, keep)
+        }
+        reclassify()
+    }
+
+    override fun close() {
+        stop()
+        watchdog.close()
+        if (readerLazy.isInitialized()) runCatching { readerLazy.value.ocr.close() }
+    }
+
+    companion object {
+        const val JOURNAL_ALIAS = "fv_sort_journal"
+        private const val PHOTO_WORDS = 15
+        private const val STEP = 20
+        private const val WAIT_MS = 300L
+
+        // Why something was refused or not filed: short codes, the screen has the words.
+        const val NO_FOLDER = "NO_FOLDER"
+        const val NO_DESTINATION = "NO_DESTINATION"
+        const val READING = "READING"
+        const val RUNNING = "RUNNING"
+        const val NOT_SAVED = "NOT_SAVED"
+        const val FAILED = "FAILED"
+        const val NOTHING = "NOTHING"
+        const val COPY_FAILED = "COPY_FAILED"
+
+        /** A copy is (or was) in its folder for these: the document is not copied again. */
+        private val HANDLED = setOf(SavedFiles.State.SAVED, SavedFiles.State.DELETED, SavedFiles.State.TRASHED, SavedFiles.State.ERASED)
+
+        /** The app's own sorting, in the app data folder, with Windows key protection. */
+        fun forApp(context: AppContext): SortService {
+            val keys = File(context.dataDir, "keys/dpapi")
+            return SortService(
+                context.dataDir,
+                KeyRing(KeyRing.fileFor(context)) { DpapiBox(it, keys) },
+                DpapiBox(SaveJob.FILE_KEY_ALIAS, keys),
+                { DocumentReader.forApp(context, HeavyLane()) }
+            )
+        }
+    }
+}

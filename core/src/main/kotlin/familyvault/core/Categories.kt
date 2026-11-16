@@ -1,5 +1,6 @@
 // Copied from Family Vault vault/src/main/java/com/familyvault/app/Categories.kt at commit ae75b70;
 // changes: package name; Grouper.OTHER and Grouper.UNSORTED -> Folders.OTHER and Folders.UNSORTED (Folders.kt).
+// Prompt 4 (PC): default rules for three heads that had none (end of RULES).
 package familyvault.core
 
 /**
@@ -134,7 +135,15 @@ object Categories {
         Rule("Home (shared)/Bills/Property tax", Match.EXACT, "property tax", 2),
         Rule("Home (shared)/Warranties & Receipts/Other", Match.EXACT, "warranty card", 1),
         Rule("Education", Match.ANY, "marksheet admit", 1),
-        Rule("Education", Match.EXACT, "fee receipt", 1)
+        Rule("Education", Match.EXACT, "fee receipt", 1),
+        // PC (Prompt 4): heads that had no shipped rule. "Identity/Other ID" and "Contacts/Visiting
+        // cards" still have none: the owner files those in Review.
+        Rule("Home (shared)/Property & Vehicle", Match.EXACT, "registration certificate", 2),
+        Rule("Home (shared)/Property & Vehicle", Match.EXACT, "sale deed", 2),
+        Rule("Home (shared)/Property & Vehicle", Match.EXACT, "rent agreement", 2),
+        Rule("Home (shared)/Warranties & Receipts/Home appliances", Match.EXACT, "washing machine", 2),
+        Rule("Home (shared)/Warranties & Receipts/Home appliances", Match.ANY, "refrigerator microwave geyser", 2),
+        Rule("Home (shared)/Warranties & Receipts/Electronics", Match.ANY, "laptop television smartphone", 2)
     )
 
     // ---------------------------------------------------------------- negative signs

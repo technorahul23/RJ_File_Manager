@@ -2,6 +2,121 @@
 
 Notes from one working session to the next. Newest first. Read `CLAUDE.md` first; it wins.
 
+## Prompt 4 (sorting into folders): half built, handed over, 16 Nov 2026
+
+**To continue:** open a new session in this folder, add `..\family-vault` to it, and say
+"Read docs/HANDOFF.md and finish Prompt 4 on the current branch".
+
+### Where it stands
+
+- Branch `sorting/prompt-4`, cut from `reader/prompt-3`. **Not pushed. No pull request yet.**
+- Pull requests 1, 2 and 3 were still open. Merge order for the owner: 1, 2, 3, then this one.
+  Open this PR against `reader/prompt-3`; point it at `main` once the others are merged.
+- `gradlew :core:compileKotlin :core:compileTestKotlin` passes on this PC.
+- **Nothing new has been run.** No new test exists yet. The old tests have not been run since
+  the edits to the copied files (see "Edits to copied files"). Do that first.
+
+### Built so far (core only)
+
+All in `core/src/main/kotlin/familyvault/core/`. New on the PC, not copied.
+
+| File | What it is |
+|---|---|
+| `Sorting.kt` | `SortService`: the whole of sorting. Find → read → classify; `plan()`; `apply()`; `undoLast()`; `correct()` (learning); the Settings changes; `reclassify()`. |
+| `SortSettings.kt` | Folders to scan, protected folders, destination, Copy or Move, template. Sealed. All empty until the owner selects. |
+| `Templates.kt` | Family (India), Work / Office, Photos & media, Custom. |
+| `Holding.kt` | `HoldingArea`: `<drive>:\FamilyVault Holding\`. Index written and flushed before each move. `put`, `restore`, `recover`. Never deletes. |
+| `DocTexts.kt` | First 40,000 characters of each document, sealed, one small file each, so files can be sorted again without reading them again. |
+| `SortSamples.kt` | Made-up documents: one per default head with a rule (31), two for heads without a rule, a joint statement, four that must not be filed. |
+| `SortChecks.kt` | Seven Diagnostics lines. **Not wired into `ServerContext.selfTests()` yet, and no labels in `strings.ts` yet.** |
+
+`FolderScanner` now also lists Word, slides, text, web pages, mail and zip (own commit).
+
+### Decisions taken (say them in the PR)
+
+1. **Apply is built on the copied `SaveJob`** (copy → verify SHA-256 → record), not written
+   anew. `VaultChanges` then moves saved copies when a head or member is renamed or removed.
+2. **Every copy is saved as a normal file for now**, even for a head marked "Encrypted". The
+   switch is kept and can be edited. Reason: no recovery passphrase screen exists until
+   Prompt 9, and rule 4 forbids keys that depend on this PC alone. The screen must say this.
+3. **Undo never deletes.** Originals come back from the Holding area. The run's copies go into
+   the Holding area (reason "undo"). A copy is taken out only when its original is back with
+   the same SHA-256 and the copy is unchanged; otherwise it stays.
+4. **Move mode:** the original goes to the Holding area only after the copy is read from the
+   disk again and the original is still the file that was copied. A file in a protected
+   folder is copied only.
+5. **"Rule that matched"** is a new field `Classifier.Result.rule` ("KIND:text").
+   Confidence is High / Medium / Low, not a made-up percent.
+6. **"Always file <sender> under <head>":** a sender on the issuers list gets that head as its
+   usual one; any other sender is known by its name, which must be in the document's text.
+7. **Templates:** the level above the heads is always the owner's own list (members, or
+   clients and projects). The shared folder is called "Home (shared)" in every template (the
+   name is fixed in the copied code). **Photos & media has heads but no automatic sorting of
+   photos by date yet.** A template can be changed only while nothing is filed.
+8. **Photos with fewer than 15 words and zip files are not in the plan** (counted only).
+9. Three new default rules for heads that had none (Property & Vehicle, Home appliances,
+   Electronics). "Identity/Other ID" and "Contacts/Visiting cards" still have none.
+
+### Edits to copied files (headers updated)
+
+- `Classifier.kt`: `Result.rule`; `findCategory` remembers the strongest rule.
+- `VaultFiles.kt`: `SaveJob.step(…, only = …)` (the trailing block is still `isStopped`);
+  `SavedFiles.State.UNDONE`; failed copies count only since the last undo or retry;
+  `noMedia` writes nothing on the PC.
+- `VaultLists.kt`: `replaceAll` (templates). `Categories.kt`: the three rules above.
+
+### Still to do, in this order
+
+1. Run the old tests: `./gradlew :core:test`. Fix what the edits broke.
+2. New JUnit tests in `core` (the prompt's list): each sample in `SortSamples.FILED` planned
+   for its head; `BY_HAND` filed by `correct()`; `JOINT` stored once with two members;
+   `NOT_FILED` never ready and never copied; nothing ready with no members set up; Apply
+   copies and SHA-256 matches; Undo leaves the destination empty and originals untouched;
+   Move then Undo; `_2` on a clash; no member number in any file name; learning (correct one
+   bill with "remember", the next one is filed by rules); removing a head and a member moves
+   files and deletes none; one test through the real reading job with PDF and text files
+   (`service.findReadSort()`, reader `DocumentReader(Ocr(NoOcr))` as in `ReadJobTest`).
+   For tests build `SortService` as `SortChecks.run()` does (own key folder, own Holding folder).
+3. Server: `ServerContext` gets one `SortService.forApp(...)` and a folder picker hook
+   (`() -> File?`). Routes under `/api/sort/`: setup, pick (kind: scan, protected,
+   destination), folder remove, mode, template, lists, head add/rename/remove/encrypted,
+   member add/rename/spellings/number add/number remove/remove, issuer save/remove, rule
+   save/remove, start, stop, status (counts only), plan (rows, 50 a page), apply, undo,
+   correct. Add `SortChecks.all()` to `selfTests()`. A server test with a stub picker.
+   **No path ever comes from the browser:** "Select folder" opens a dialog on the PC.
+4. App: the folder dialog (Swing `JFileChooser`, folders only, on top) passed to the server.
+   None when headless (tests, `--self-test`).
+5. Web (plain; Prompt 7 polishes): Home (folders, "Find and sort my files", progress),
+   Review (ready / check these / done, change a file, Apply, Undo last run, the four counts),
+   Settings (folders and mode, template and heads, members, issuers and rules). All words in
+   `strings.ts`, including the seven `check_sort…` labels.
+6. `./gradlew build proveOffline`, then `:app:packageAppImage` and `--self-test`.
+7. `CHANGELOG.md`, `docs/SPEC.md` ("As built (Prompt 4)"), `docs/REUSE_MAP.md` port status,
+   this file. Push, open the PR, wait for the build, then "OK to merge".
+8. Tell the owner to open a fresh session to review the PR (it moves files: rule 3).
+
+### Known gaps to tell the owner
+
+- Password PDFs are listed under "Check these"; typing a password has no screen yet.
+- A document read in parts across a restart has no text kept: it is listed to check.
+- Learning a member's number from a correction (the phone had it) is not built.
+- The Holding area does not empty into the Recycle Bin yet (Prompt 5).
+- After a rule change every waiting file is tried again at once; with thousands of files
+  this may take some seconds.
+- `Other\Former members` is not offered when removing a member (another member or
+  Other/Unsorted only).
+
+### Things learned
+
+- **The word "sample" is a negative sign** for the classifier, like "offer" and "specimen".
+  Test documents must not contain it (hence "Testwal", "North River Bank").
+- A trailing `{ … }` on `job.step(…)` binds to the last parameter. `only` was put before
+  `isStopped` so the old calls keep their meaning.
+- `KeyRing.forApp(context)` keeps its DPAPI keys in the default app data folder, whatever
+  `context` says. `SortService.forApp` passes the key folder itself, so `--self-test` stays in
+  its temporary folder.
+- In this tool's Git Bash a heredoc with an apostrophe fails. Write scripts to a file.
+
 ## Prompt 3 (universal reader): built and tested on this PC, 15 Nov 2026
 
 **To continue:** open a new session in this folder, add `..\family-vault` to it, and say

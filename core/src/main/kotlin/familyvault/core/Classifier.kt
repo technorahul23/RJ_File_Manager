@@ -1,5 +1,6 @@
 // Copied from Family Vault vault/src/main/java/com/familyvault/app/Classifier.kt at commit ae75b70;
 // changes: package name; android Context -> AppContext; Grouper.OTHER -> Folders.OTHER.
+// Prompt 4 (PC): Result.rule, the rule that decided the category, for the plan shown in Review.
 package familyvault.core
 
 import org.json.JSONArray
@@ -58,7 +59,13 @@ class Classifier(
         val folder: String?,
         val fileName: String?,
         /** T9: the owner renamed the file; the name is kept when the document is filed again. */
-        val ownerNamed: Boolean = false
+        val ownerNamed: Boolean = false,
+        /**
+         * PC (Prompt 4): the rule that decided the category, as "KIND:text" (ANY, ALL, EXACT, REGEX,
+         * FUZZY: a shipped or edited rule; TAUGHT: a phrase the owner taught; SENDER: the owner's
+         * sender rule; ISSUER: the issuer's usual head; OWNER: chosen by hand; AI). Screen only.
+         */
+        val rule: String = ""
     ) {
         val filed: Boolean get() = settled == Settled.RULES || settled == Settled.GEMMA || settled == Settled.OWNER
 
@@ -66,15 +73,15 @@ class Classifier(
             .put("members", JSONArray(memberIds)).put("memberBy", memberBy).put("category", category).put("issuer", issuer)
             .put("issuerShort", issuerShort).put("date", date).put("amount", amount).put("score", score)
             .put("positives", JSONArray(positives)).put("negatives", JSONArray(negatives))
-            .put("folder", folder).put("fileName", fileName).put("named", ownerNamed)
+            .put("folder", folder).put("fileName", fileName).put("named", ownerNamed).put("rule", rule)
 
         fun with(settled: Settled): Result = Result(
-            path, key, settled, memberIds, memberBy, category, issuer, issuerShort, date, amount, score, positives, negatives, folder, fileName, ownerNamed
+            path, key, settled, memberIds, memberBy, category, issuer, issuerShort, date, amount, score, positives, negatives, folder, fileName, ownerNamed, rule
         )
 
         /** The same document under the owner's own file name. */
         fun named(name: String): Result = Result(
-            path, key, settled, memberIds, memberBy, category, issuer, issuerShort, date, amount, score, positives, negatives, folder, name, true
+            path, key, settled, memberIds, memberBy, category, issuer, issuerShort, date, amount, score, positives, negatives, folder, name, true, rule
         )
 
         companion object {
@@ -85,7 +92,7 @@ class Classifier(
                 return Result(
                     o.optString("path"), o.optString("key"), settled, list("members"), o.optString("memberBy"),
                     str("category"), str("issuer"), str("issuerShort"), str("date"), str("amount"), o.optInt("score"),
-                    list("positives"), list("negatives"), str("folder"), str("fileName"), o.optBoolean("named")
+                    list("positives"), list("negatives"), str("folder"), str("fileName"), o.optBoolean("named"), o.optString("rule")
                 )
             }
         }
@@ -128,7 +135,7 @@ class Classifier(
             member.ids.isNotEmpty() && score >= 2 && category != null && !blankForm -> Settled.RULES
             else -> Settled.WAITING
         }
-        return result(path, key, settled, member, category, issuerHit, date, amount, score, positives, negatives, catalog)
+        return result(path, key, settled, member, category, issuerHit, date, amount, score, positives, negatives, catalog, categoryHit?.rule.orEmpty())
     }
 
     /**
@@ -149,7 +156,7 @@ class Classifier(
                 !before.negatives.contains(BLANK_FORM) -> Settled.GEMMA
             else -> Settled.CHECK
         }
-        return result(before.path, before.key, settled, member, category, issuerHit, date, amount, before.score, before.positives, before.negatives, catalog)
+        return result(before.path, before.key, settled, member, category, issuerHit, date, amount, before.score, before.positives, before.negatives, catalog, "AI:")
     }
 
     /** The owner's choice: member and category set by hand. */
@@ -158,7 +165,7 @@ class Classifier(
             ?: before.issuer?.let { IssuerHit(it, before.issuerShort ?: shortOf(it), byIdentifier = false, category = null) }
         return result(
             before.path, before.key, Settled.OWNER, MemberHit(listOf(memberId), "owner"), category, hit,
-            before.date, before.amount, before.score, before.positives, before.negatives, catalog()
+            before.date, before.amount, before.score, before.positives, before.negatives, catalog(), "OWNER:"
         )
     }
 
@@ -176,7 +183,8 @@ class Classifier(
         val hit = before.issuer?.let { IssuerHit(it, before.issuerShort ?: shortOf(it), byIdentifier = false, category = null) }
         val again = result(
             before.path, before.key, settled, MemberHit(memberIds, before.memberBy), category, hit,
-            before.date, before.amount, before.score, before.positives, before.negatives, catalog()
+            before.date, before.amount, before.score, before.positives, before.negatives, catalog(),
+            if (settled == Settled.OWNER && before.settled != Settled.OWNER) "OWNER:" else before.rule
         )
         val name = before.fileName
         return if (before.ownerNamed && name != null && again.fileName != null) again.named(name) else again
@@ -188,7 +196,7 @@ class Classifier(
 
     class MemberHit(val ids: List<String>, val by: String)
 
-    private class CategoryHit(val label: String, val byPhrase: Boolean)
+    private class CategoryHit(val label: String, val byPhrase: Boolean, val rule: String)
 
     /** Issuer by exact identifiers: IFSC prefix, GSTIN, or a known phrase (shipped or the owner's). */
     fun findIssuer(text: String, catalog: Catalog = catalog()): IssuerHit? {
@@ -235,21 +243,30 @@ class Classifier(
     private fun findCategory(text: String, issuer: IssuerHit?, catalog: Catalog): CategoryHit? {
         val scores = linkedMapOf<String, Int>()
         val words by lazy { PdfReader.words(text) }
+        // PC (Prompt 4): the strongest matching rule per category is remembered, to show in the plan.
+        val because = hashMapOf<String, Categories.Rule>()
         for (rule in catalog.rules) {
-            if (matches(rule, text, words)) scores[rule.category] = (scores[rule.category] ?: 0) + rule.weight
+            if (!matches(rule, text, words)) continue
+            scores[rule.category] = (scores[rule.category] ?: 0) + rule.weight
+            if ((because[rule.category]?.weight ?: 0) < rule.weight) because[rule.category] = rule
         }
         // R1 (self-test 22): a rule the owner taught (a correction, or a group moved into a
         // category) is the owner's own decision, so it wins over the shipped phrases that also
         // match: a pharmacy receipt moved to Receipts no longer goes back to Medical bills.
         val taught = linkedMapOf<String, Int>()
+        val taughtBy = hashMapOf<String, String>()
         for (rule in ownerRules.categoryRules()) {
-            if (matches(rule, text, words) || wordsInOrder(text, rule.text)) taught[rule.category] = (taught[rule.category] ?: 0) + rule.weight
+            if (!(matches(rule, text, words) || wordsInOrder(text, rule.text))) continue
+            taught[rule.category] = (taught[rule.category] ?: 0) + rule.weight
+            taughtBy.putIfAbsent(rule.category, rule.text)
         }
         // The owner's sender rule decides first; then the owner's phrases; then the strongest phrase; then the issuer's usual category.
-        issuer?.category?.takeIf { ownerRules.senders().any { s -> s.name == issuer.name } }?.let { return CategoryHit(it, byPhrase = scores.isNotEmpty() || taught.isNotEmpty()) }
-        taught.maxByOrNull { it.value }?.let { return CategoryHit(it.key, byPhrase = true) }
-        scores.maxByOrNull { it.value }?.let { return CategoryHit(it.key, byPhrase = true) }
-        return issuer?.category?.let { CategoryHit(it, byPhrase = false) }
+        issuer?.category?.takeIf { ownerRules.senders().any { s -> s.name == issuer.name } }?.let { return CategoryHit(it, byPhrase = scores.isNotEmpty() || taught.isNotEmpty(), rule = "SENDER:${issuer.name}") }
+        taught.maxByOrNull { it.value }?.let { return CategoryHit(it.key, byPhrase = true, rule = "TAUGHT:${taughtBy[it.key].orEmpty()}") }
+        scores.maxByOrNull { it.value }?.let { best ->
+            return CategoryHit(best.key, byPhrase = true, rule = because[best.key]?.let { "${it.match.name}:${it.text}" }.orEmpty())
+        }
+        return issuer?.category?.let { CategoryHit(it, byPhrase = false, rule = "ISSUER:${issuer.name}") }
     }
 
     private fun matches(rule: Categories.Rule, text: String, words: Set<String>): Boolean = when (rule.match) {
@@ -268,7 +285,8 @@ class Classifier(
 
     private fun result(
         path: String, key: String, settled: Settled, member: MemberHit, category: String?, issuer: IssuerHit?,
-        date: String?, amount: String?, score: Int, positives: List<String>, negatives: List<String>, catalog: Catalog
+        date: String?, amount: String?, score: Int, positives: List<String>, negatives: List<String>, catalog: Catalog,
+        rule: String = ""
     ): Result {
         val c = category?.let { catalog.byLabel(it) }
         val first = member.ids.firstOrNull()?.let { members.byId(it) }
@@ -278,7 +296,7 @@ class Classifier(
         val fileName = if (c != null) fileNameOf(c, issuer?.short, date, path) else null
         return Result(
             path, key, settled, member.ids, member.by, category, issuer?.name, issuer?.short, date, amount,
-            score, positives, negatives, folder, fileName
+            score, positives, negatives, folder, fileName, rule = rule
         )
     }
 
