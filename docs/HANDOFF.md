@@ -2,6 +2,72 @@
 
 Notes from one working session to the next. Newest first. Read `CLAUDE.md` first; it wins.
 
+## Prompt 6 (grouping and optional local AI): built and tested on this PC, 16 Nov 2026
+
+**To continue:** see "Still open". The branch is `grouping/prompt-6`, cut from
+`fix/r1-deletion-safety` (which holds Prompts 4, 5 and the R1 fixes). It was built in a second
+working copy, `..\family-vault-web-p6` (`git worktree`), because another session was using
+this folder at the same time.
+
+### Where it stands
+
+- Committed on this PC; not pushed, no pull request (the branches below it are not on GitHub
+  either). Merge order for the owner: 1, 2, 3, 4, 5, R1 fixes, then this one.
+- Checked on this PC (Windows 11, Android Studio's Java 21, Gradle offline): see the pull
+  request text / the last line of "Still open" for the full-build result.
+- 33 new tests: `LocalAiTest` (14), `GroupingServiceTest` (11), `EmbeddingTest` (4),
+  `GroupApiTest` (4). The AI client is tested against `FakeModelServer` on 127.0.0.1;
+  grouping with key words alone, with a stand-in embedder and with a real ONNX model
+  (`TinyModel`, made in memory).
+- **Not checked:** a real llama.cpp server or Ollama (only the stand-in; both document the
+  `/v1/chat/completions` route used here); a real embedding model such as MiniLM or BGE
+  exported to ONNX (only the tiny one); the installer and the packaged self-test (Android
+  Studio's Java has no jpackage; the GitHub build runs both, and the `groupModel` line proves
+  ONNX Runtime loads there); speed with thousands of files; the screens in a browser (they
+  build and type-check; not clicked through).
+
+### Decisions taken
+
+1. **No web library for the AI.** `LocalHttp` writes HTTP/1.1 on a plain socket to an address
+   built from loopback digits, and checks again after connecting. The offline proof forbids
+   Java's web clients in our code, and they are not needed.
+2. **Addresses are written plainly.** `127.1`, `0x7f.0.0.1`, `2130706433`, user names (`a@b`) and
+   `localhost.anything` are refused; `localhost` is never looked up, it means 127.0.0.1.
+3. **One route for both servers:** `/v1/chat/completions` (OpenAI-style), which llama.cpp's
+   server and Ollama both offer. The model name is needed for Ollama only.
+4. **A server that is not running stops the AI step** without marking anything; "two failures"
+   counts only answers that went wrong (error code, not JSON, empty, none of the seven lines,
+   no answer in two minutes).
+5. **ONNX Runtime 1.17.3, not newer.** 1.22.0 failed to start with "DLL initialization routine
+   failed": newer builds need Microsoft's C++ runtime 14.40 or newer, and Java brings its own
+   older copy (14.29 here). 1.17.3 works. Upgrading needs a newer C++ runtime next to Java.
+6. **Only Windows libraries in the installer** (`:app:slimOnnxRuntime`): the jar is 88 MB, its
+   Windows part about 10 MB.
+7. **Model folder = `model.onnx` + `vocab.txt`** (WordPiece). Models with another word splitter
+   (SentencePiece, for example multilingual E5) are not supported yet.
+8. **Grouped files are in the plan as "ready"** for `Other/<group name>` and Apply copies them,
+   as the spec's "Group files that fit no head … into Other/<group name>" says. Groups of one
+   are not copied (they stay in "Check these").
+9. **Group names come from the shared words only**, not from the AI (spec: names from the key
+   words). The phone's AI naming (`namePrompt`) is not used.
+
+### Still open
+
+1. Push, open the pull request, wait for the GitHub build (installer size, packaged self-test
+   with the 4 new lines). Tell the owner "OK to merge" only after the earlier ones.
+2. Prompt 7 polishes the Groups and AI screens.
+
+### Known gaps (to tell the owner)
+
+- The holding list uses the first 40,000 characters kept from reading; the model sees the first
+  4,000. Grouping runs on the request thread of "Group now" in the background, not in the heavy
+  lane; the model uses half the processor cores.
+- After a rule change the groups are not worked out again until the next "Group now" or "Find
+  and sort"; the screen shows only the files still waiting meanwhile.
+- The AI's answers are not kept: a later change of people or numbers does not settle a file
+  the AI read without asking again (the rules do try it again).
+
+
 ## Prompt 5 (duplicate finder): built and tested, handed over 16 Nov 2026
 
 **To continue:** the owner opens a **fresh session for review R1** (deletion safety,

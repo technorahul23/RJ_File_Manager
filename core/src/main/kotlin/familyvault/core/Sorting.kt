@@ -21,6 +21,9 @@ import kotlin.concurrent.thread
  * - **Undo.** Every Apply is one journal entry; [undoLast] puts the originals back and takes
  *   that run's copies out (into the Holding area, never deleted).
  * - **Learning.** A correction in Review can be kept as the owner's rule ([correct]).
+ * - **AI and groups (Prompt 6).** After reading, the optional local AI step ([askAi]) reads the
+ *   documents the rules left waiting; then the documents that fit no head are grouped
+ *   ([grouping]) and planned for `Other/<group name>`.
  *
  * A file is in the plan as "ready" only when the classifier filed it, which needs a member
  * match; everything else is listed to check and is never copied by Apply.
@@ -37,7 +40,11 @@ class SortService(
     fileBox: DpapiBox,
     /** Made on first use: loading the text recognition is slow. */
     makeReader: () -> DocumentReader,
-    private val holdingRootFor: (File) -> File? = { HoldingArea.driveHolding(it) }
+    private val holdingRootFor: (File) -> File? = { HoldingArea.driveHolding(it) },
+    /** The owner's local model server (Prompt 6). Tests pass a stand-in. */
+    private val makeAsker: (LoopbackAddress, String) -> AiAsker = { address, model -> LocalModel(address, model) },
+    /** The owner's embedding model (Prompt 6). Tests pass a stand-in. */
+    makeEmbedder: (File) -> TextEmbedder = { OnnxEmbedder.open(it) }
 ) : Closeable {
 
     private fun box(alias: String) = RecoverableBox(alias, ring)
@@ -55,6 +62,14 @@ class SortService(
     val holding = HoldingArea(SealedLog(File(dataDir, "holding-index/holding.log"), box(HoldingArea.KEY_ALIAS), sync = true), holdingRootFor)
     val board = JobBoard(File(dataDir, "jobs/board.json"))
     val classifier = Classifier(members, ownerRules, lists)
+
+    /** The optional AI step and the grouping settings (Prompt 6). */
+    val ai = AiSettings(SealedJson(secret("ai-settings.bin"), box(AiSettings.KEY_ALIAS)))
+    private val aiFailures = AiFailures(SealedJson(secret("ai-failures.bin"), box(AiFailures.KEY_ALIAS)))
+    private val features = GroupFeatures(SealedLog(secret("group-features.log"), box(GroupFeatures.KEY_ALIAS)))
+
+    /** Grouping the documents that fit no head (Prompt 6). */
+    val grouping = GroupWork(groups, features, ai, { latestResults().values.toList() }, { path, key -> texts.get(path, key) }, board, makeEmbedder)
 
     private val duplicatesLazy = lazy {
         DuplicateService(
@@ -182,6 +197,9 @@ class SortService(
             if (!again) continue
             val text = texts.get(r.path, r.key) ?: continue
             val next = classifier.classify(r.path, r.key, text)
+            // The AI step's answer is not kept: only a rule that now files the document replaces it,
+            // so a document the AI step has read is not sent to it again.
+            if ((r.rule.startsWith(AI_RULE) || AI_FAILED in r.negatives) && next.settled != Classifier.Settled.RULES) continue
             if (!next.toJson().similar(r.toJson()) && store(next)) changed++
         }
         return changed
@@ -275,11 +293,17 @@ class SortService(
         /** For CHECK: a code saying why it was not filed. */
         val check: String,
         /** DONE in Move mode: the original is in the Holding area. */
-        val originalHeld: Boolean
+        val originalHeld: Boolean,
+        /** Prompt 6: the name of the group it is planned for (`Other/<group>`), or null. */
+        val group: String? = null
     )
 
     /** Counts for the report (spec section 5). Counts only. */
-    class Counts(val byRules: Int, val byAi: Int, val byOwner: Int, val waiting: Int, val ready: Int, val done: Int, val notDocuments: Int)
+    class Counts(
+        val byRules: Int, val byAi: Int, val byOwner: Int, val waiting: Int, val ready: Int, val done: Int, val notDocuments: Int,
+        /** Prompt 6: ready rows planned for a group in `Other`. */
+        val grouped: Int = 0
+    )
 
     /** The plan: every file that was read, with where it would go or why it waits. */
     fun plan(): List<Row> {
@@ -287,6 +311,9 @@ class SortService(
         val reads = readRecords()
         val byDoc = savedRecords().groupBy { it.path to it.key }
         val names = members.all().associate { it.id to it.name }
+        // Prompt 6: documents in a group go to Other/<group name>, while they still fit no head.
+        val aiOn = ai.on
+        val groupOf = groups.load()?.groups.orEmpty().flatMap { g -> g.docs.map { it to g.name } }.toMap()
         val taken = hashSetOf<String>()
         val rows = mutableListOf<Row>()
         val seen = hashSetOf<String>()
@@ -303,12 +330,19 @@ class SortService(
             // Gone or changed since it was read: the next run reads it again.
             if (!file.isFile || ReadRecord.keyOf(file) != r.key) continue
             if (mine.any { it.state == SavedFiles.State.TRASHED || it.state == SavedFiles.State.ERASED }) continue
-            if (r.filed && r.folder != null && r.fileName != null) {
+            val group = if (!r.filed) groupOf[r.path]?.takeIf { GroupWork.isUnmatched(r, aiOn) } else null
+            val placed = when {
+                r.filed && r.folder != null && r.fileName != null -> r
+                group != null -> Classifier.inGroup(r, group)
+                else -> null
+            }
+            if (placed != null) {
                 val failures = mine.takeLastWhile { it.state == SavedFiles.State.FAILED }
+                val sure = if (group != null) GROUP else confidence(r)
                 rows += if (failures.size >= SaveJob.MAX_TRIES) {
-                    Row(r.path, r.key, RowState.CHECK, null, r, who, confidence(r), COPY_FAILED, false)
+                    Row(r.path, r.key, RowState.CHECK, null, r, who, sure, COPY_FAILED, false, group)
                 } else {
-                    Row(r.path, r.key, RowState.READY, root?.let { preview(it, r, taken) }, r, who, confidence(r), "", false)
+                    Row(r.path, r.key, RowState.READY, root?.let { preview(it, placed, taken) }, r, who, sure, "", false, group)
                 }
             } else {
                 rows += Row(r.path, r.key, RowState.CHECK, null, r, who, confidence(r), whyNot(r), false)
@@ -332,7 +366,8 @@ class SortService(
             waiting = rows.count { it.state == RowState.CHECK },
             ready = rows.count { it.state == RowState.READY },
             done = rows.count { it.state == RowState.DONE },
-            notDocuments = readRecords().values.count { it.status == ReadStatus.READ && it.path !in known }
+            notDocuments = readRecords().values.count { it.status == ReadStatus.READ && it.path !in known },
+            grouped = rows.count { it.state == RowState.READY && it.group != null }
         )
     }
 
@@ -358,6 +393,7 @@ class SortService(
 
     private fun whyNot(r: Classifier.Result): String = when {
         r.settled == Classifier.Settled.NOT_PERSONAL -> "NOT_PERSONAL"
+        AI_FAILED in r.negatives -> "AI_FAILED"
         // The classifier answers "to check" only for a document with no text at all.
         r.settled == Classifier.Settled.CHECK && r.memberIds.isEmpty() && r.category == null -> "NO_TEXT"
         Classifier.BLANK_FORM in r.negatives -> "BLANK_FORM"
@@ -744,9 +780,199 @@ class SortService(
     fun filesPerHead(): Map<String, Int> =
         latestResults().values.filter { it.filed && it.category != null }.groupingBy { it.category!! }.eachCount()
 
+    // ---------------------------------------------------------------- the optional AI step (Prompt 6)
+
+    /** Counts of the last AI step, for the screen and the report. [refused]: why it did not run, or empty. */
+    class AiRun(
+        val refused: String,
+        val asked: Int = 0,
+        val filed: Int = 0,
+        val notPersonal: Int = 0,
+        val toCheck: Int = 0,
+        val gaveUp: Int = 0,
+        val byRules: Int = 0
+    )
+
+    @Volatile var lastAi: AiRun? = null
+        private set
+    @Volatile var aiDone = 0
+        private set
+    @Volatile var aiTotal = 0
+        private set
+    /** The last failure's short code ([LocalHttp], [LocalModel]), or empty. Never the server's words. */
+    @Volatile var aiProblem = ""
+        private set
+
+    /**
+     * The optional AI step (spec section 5, step 5): the rules first, then each document still
+     * waiting goes to the owner's local model server (at most ~1,500 tokens of it). Plain code
+     * still decides the member ([Classifier.settleWithGemma]). One failure never stops the queue:
+     * the document is tried once more at the end; after two failures it is set aside as "AI could
+     * not read this one". Only a server that is not running stops the step (everything keeps
+     * waiting). Off unless the owner turned it on with a loopback address.
+     */
+    fun askAi(isStopped: () -> Boolean = { false }): AiRun {
+        // Rules first: a rule, person or number added since may settle a document without the AI.
+        reclassify(planned = false)
+        val address = ai.address
+        if (!ai.on || address == null) return AiRun(AI_OFF).also { lastAi = it }
+        val keep = handledKeys()
+        val queue = latestResults().values.filter { it.settled == Classifier.Settled.WAITING && (it.path to it.key) !in keep }
+        aiDone = 0
+        aiTotal = queue.size
+        if (queue.isEmpty()) return AiRun("").also { lastAi = it }
+        board.start(Job.AI)
+        var asked = 0
+        var filed = 0
+        var notPersonal = 0
+        var toCheck = 0
+        var gaveUp = 0
+        var byRules = 0
+        var refused = ""
+        aiProblem = ""
+        makeAsker(address, ai.model).use { asker ->
+            val again = mutableListOf<Classifier.Result>()
+
+            /** False when the server is not there at all: the step stops. */
+            fun one(item: Classifier.Result, lastTry: Boolean): Boolean {
+                val file = File(item.path)
+                if (!file.isFile || ReadRecord.keyOf(file) != item.key) return true
+                // Settled meanwhile (the owner filed it in Review): left as it is.
+                if (latestResults()[item.path]?.let { it.key == item.key && it.settled == Classifier.Settled.WAITING } != true) return true
+                val text = texts.get(item.path, item.key) ?: return true
+                val ruled = classifier.classify(item.path, item.key, text)
+                if (ruled.filed) {
+                    store(ruled)
+                    byRules++
+                    return true
+                }
+                val answer = try {
+                    asker.ask(text, classifier.catalog().labels())
+                } catch (e: Exception) {
+                    val code = (e as? LocalHttp.Failed)?.code ?: LocalHttp.BROKEN
+                    aiProblem = code
+                    if (code == LocalHttp.NOT_RUNNING) return false
+                    val tries = aiFailures.fail(item.path, item.key)
+                    if (tries >= AiFailures.MAX_FAILS) {
+                        if (store(gaveUp(ruled))) gaveUp++
+                        aiFailures.clear(item.path)
+                    } else if (!lastTry) {
+                        again += item
+                    }
+                    return true
+                }
+                aiFailures.clear(item.path)
+                asked++
+                val settled = classifier.settleWithGemma(ruled, text, answer)
+                store(settled)
+                when (settled.settled) {
+                    Classifier.Settled.GEMMA -> filed++
+                    Classifier.Settled.NOT_PERSONAL -> notPersonal++
+                    else -> toCheck++
+                }
+                return true
+            }
+
+            for (item in queue) {
+                if (isStopped()) break
+                if (!one(item, lastTry = false)) {
+                    refused = LocalHttp.NOT_RUNNING
+                    break
+                }
+                aiDone++
+                board.moved(Job.AI, aiDone, aiTotal)
+            }
+            // A document that failed once is tried once more now: one failure never stops the queue.
+            if (refused.isEmpty()) {
+                for (item in again) {
+                    if (isStopped()) break
+                    if (!one(item, lastTry = true)) {
+                        refused = LocalHttp.NOT_RUNNING
+                        break
+                    }
+                }
+            }
+        }
+        if (refused.isEmpty()) board.finish(Job.AI, resultA = filed, resultB = gaveUp) else board.stopped(Job.AI)
+        return AiRun(refused, asked, filed, notPersonal, toCheck, gaveUp, byRules).also { lastAi = it }
+    }
+
+    /** [r] set aside for the owner to check, marked "AI could not read this one". */
+    private fun gaveUp(r: Classifier.Result): Classifier.Result = Classifier.Result(
+        r.path, r.key, Classifier.Settled.CHECK, r.memberIds, r.memberBy, r.category, r.issuer, r.issuerShort, r.date, r.amount,
+        r.score, r.positives, r.negatives + AI_FAILED, r.folder, r.fileName, r.ownerNamed, r.rule
+    )
+
+    /** Is the owner's model server there? Empty when it answers; else a short code. */
+    fun checkAi(): String {
+        val address = ai.address ?: return AI_OFF
+        return (makeAsker(address, ai.model) as? LocalModel)?.check() ?: ""
+    }
+
+    enum class Step { AI, GROUPS }
+
+    /** "Ask the AI now" or "Group now" in the background. Empty when it started; else why not. */
+    fun startStep(step: Step): String {
+        if (working.get()) return RUNNING
+        if (step == Step.AI && !ai.on) return AI_OFF
+        if (!finding.compareAndSet(false, true)) return READING
+        stopRequested = false
+        problem = ""
+        phase = if (step == Step.AI) Phase.ASKING_AI else Phase.GROUPING
+        thread(isDaemon = true, name = "sort-${step.name.lowercase()}") {
+            try {
+                if (step == Step.AI) askAi { stopRequested } else grouping.run { stopRequested }
+                phase = if (stopRequested) Phase.STOPPED else Phase.DONE
+            } catch (e: Throwable) {
+                problem = SafeText.of(e)
+                phase = Phase.FAILED
+            } finally {
+                finding.set(false)
+            }
+        }
+        return ""
+    }
+
+    // ---------------------------------------------------------------- the owner's groups (Prompt 6)
+
+    fun renameGroup(id: String, name: String): Boolean = changes.renameGroup(id, name).ok
+
+    /** [fromId]'s documents join [intoId]. */
+    fun mergeGroups(fromId: String, intoId: String): Boolean = changes.mergeGroup(fromId, intoId).ok
+
+    /** [paths] leave group [id] (see [GroupWork.split]); copies already in `Other` follow. */
+    fun splitGroup(id: String, paths: Set<String>): Boolean = grouping.split(id, paths).also { if (it) job.tidy() }
+
+    enum class GroupMoved { OK, OK_RULE_SAVED, OK_NO_RULE, UNKNOWN_GROUP, UNKNOWN_MEMBER, UNKNOWN_HEAD, NOT_SAVED }
+
+    /**
+     * "Move this group to a head": each of its documents still waiting is filed under [head] for
+     * [memberId], as the owner's own choice (copies already in `Other` move with it). With
+     * [addRule], the words the documents share at the top become a rule for that head, so future
+     * files like these go there; then the waiting files are tried with the rules again.
+     */
+    fun moveGroup(id: String, memberId: String, head: String, addRule: Boolean): GroupMoved {
+        if (members.byId(memberId)?.former != false) return GroupMoved.UNKNOWN_MEMBER
+        val label = lists.catalog().byLabel(head)?.let { Categories.label(it) } ?: return GroupMoved.UNKNOWN_HEAD
+        if (label == Categories.label(Categories.UNSORTED)) return GroupMoved.UNKNOWN_HEAD
+        // Only the documents still waiting are moved: one filed by a rule since keeps its head.
+        if (!grouping.keepOnlyWaiting(id)) return GroupMoved.UNKNOWN_GROUP
+        val outcome = GroupMove(groups, features, results, Correction(classifier, members, ownerRules, results), ownerRules)
+            .move(id, memberId, label, addRule)
+        invalidate()
+        outcome ?: return GroupMoved.NOT_SAVED
+        job.tidy()
+        reclassify()
+        return when {
+            !addRule -> GroupMoved.OK
+            outcome.ruleSaved -> GroupMoved.OK_RULE_SAVED
+            else -> GroupMoved.OK_NO_RULE
+        }
+    }
+
     // ---------------------------------------------------------------- find, read, sort
 
-    enum class Phase { IDLE, FINDING, READING, SORTING, DONE, STOPPED, FAILED }
+    enum class Phase { IDLE, FINDING, READING, SORTING, ASKING_AI, GROUPING, DONE, STOPPED, FAILED }
 
     private val finding = AtomicBoolean(false)
     @Volatile private var stopRequested = false
@@ -826,6 +1052,12 @@ class SortService(
         if (!done) return Phase.STOPPED
         phase = Phase.SORTING
         sweep()
+        // Spec section 10: find → read → sort → AI (optional) → plan; then the groups.
+        phase = Phase.ASKING_AI
+        askAi { stopRequested }
+        if (stopRequested) return Phase.STOPPED
+        phase = Phase.GROUPING
+        if (grouping.run { stopRequested }.refused == GroupWork.STOPPED) return Phase.STOPPED
         return Phase.DONE
     }
 
@@ -867,6 +1099,13 @@ class SortService(
         const val FAILED = "FAILED"
         const val NOTHING = "NOTHING"
         const val COPY_FAILED = "COPY_FAILED"
+        const val AI_OFF = "AI_OFF"
+        /** Plan confidence of a document planned for a group in `Other`. */
+        const val GROUP = "GROUP"
+        /** Marks a document the AI step could not read, in the list to check (Gemma.kt R1). */
+        const val AI_FAILED = "AI could not read this one"
+        /** The start of [Classifier.Result.rule] for a document the AI step settled. */
+        const val AI_RULE = "AI:"
 
         /** A copy is (or was) in its folder for these: the document is not copied again. */
         private val HANDLED = setOf(SavedFiles.State.SAVED, SavedFiles.State.DELETED, SavedFiles.State.TRASHED, SavedFiles.State.ERASED)

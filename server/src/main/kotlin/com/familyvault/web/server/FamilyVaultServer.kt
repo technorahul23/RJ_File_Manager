@@ -91,7 +91,10 @@ class ServerContext(
         // Sorting: made-up documents are planned, applied and undone in a temporary folder.
         familyvault.core.SortChecks.all() +
         // Duplicates: made-up pictures and papers are found, ranked, removed and put back.
-        familyvault.core.DuplicateChecks.all()
+        familyvault.core.DuplicateChecks.all() +
+        // Grouping and the optional AI: made-up documents grouped (also with a tiny model), outside
+        // addresses refused, and the AI step against a stand-in server on 127.0.0.1.
+        familyvault.core.GroupChecks.all()
 
     companion object {
         fun appVersion(): String {
@@ -197,6 +200,7 @@ fun Application.familyVaultModule(ctx: ServerContext) {
         }
         SortApi(ctx).install(this)
         DuplicateApi(ctx).install(this)
+        GroupApi(ctx).install(this)
         get("/api/{...}") {
             call.respond(HttpStatusCode.NotFound, ErrorDto("notFound"))
         }

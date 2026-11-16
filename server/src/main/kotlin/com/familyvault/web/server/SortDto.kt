@@ -120,6 +120,8 @@ data class CountsDto(
     val ready: Int,
     val done: Int,
     val notDocuments: Int,
+    /** Prompt 6: ready rows planned for a group in Other. */
+    val grouped: Int = 0,
 )
 
 @Serializable
@@ -171,6 +173,8 @@ data class RowDto(
     val confidence: String,
     val check: String,
     val originalHeld: Boolean,
+    /** Prompt 6: the group it is planned for (Other/<group>), or null. */
+    val group: String? = null,
 )
 
 @Serializable

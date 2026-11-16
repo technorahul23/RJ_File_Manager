@@ -13,6 +13,10 @@ function stepLine(s: Status): string {
       return t('stepReading', { done: s.filesDone, total: s.files, pages: s.pagesTotal });
     case 'SORTING':
       return t('stepSorting');
+    case 'ASKING_AI':
+      return t('stepAskingAi');
+    case 'GROUPING':
+      return t('stepGrouping');
     case 'DONE':
       return t('stepDone', { found: s.found });
     case 'STOPPED':

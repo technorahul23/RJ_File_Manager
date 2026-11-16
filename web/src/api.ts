@@ -84,6 +84,7 @@ export interface Counts {
   ready: number;
   done: number;
   notDocuments: number;
+  grouped: number;
 }
 
 export interface Applied {
@@ -145,6 +146,7 @@ export interface Row {
   confidence: string;
   check: string;
   originalHeld: boolean;
+  group: string | null;
 }
 
 export interface Plan {
@@ -152,6 +154,73 @@ export interface Plan {
   total: number;
   page: number;
   pages: number;
+}
+
+export interface GroupFile {
+  path: string;
+  name: string;
+  folder: string;
+}
+
+export interface Group {
+  id: string;
+  name: string;
+  folder: string;
+  byOwner: boolean;
+  files: GroupFile[];
+  shared: string[];
+  rulePhrase: string | null;
+}
+
+export interface GroupRun {
+  refused: string;
+  documents: number;
+  groups: number;
+  grouped: number;
+  single: number;
+  byModel: number;
+}
+
+export interface Groups {
+  groups: Group[];
+  unsorted: GroupFile[];
+  unsortedTotal: number;
+  page: number;
+  pages: number;
+  waiting: number;
+  running: boolean;
+  phase: string;
+  done: number;
+  total: number;
+  last: GroupRun | null;
+  problem: string;
+  percent: number;
+  minPercent: number;
+  maxPercent: number;
+  model: { chosen: boolean; folder: string | null; refused: string };
+  canPick: boolean;
+}
+
+export interface AiRun {
+  refused: string;
+  asked: number;
+  filed: number;
+  notPersonal: number;
+  toCheck: number;
+  gaveUp: number;
+  byRules: number;
+}
+
+export interface AiState {
+  on: boolean;
+  address: string;
+  model: string;
+  running: boolean;
+  phase: string;
+  done: number;
+  total: number;
+  last: AiRun | null;
+  problem: string;
 }
 
 export async function getJson<T>(path: string): Promise<T> {

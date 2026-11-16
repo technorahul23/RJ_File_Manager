@@ -4,6 +4,41 @@ Version numbers are `1.0.<GitHub run number>`.
 
 ## Unreleased
 
+### Added — grouping files that fit no folder, and optional AI on this computer (Prompt 6)
+- **Groups.** Files that fit no folder (no rule found one, not filed, not an advert) are put
+  together with look-alikes, by the words they share. The shop's or sender's name at the top
+  counts most. Files at least 70 % alike join (the owner can set 70 to 90 %). Each group is
+  named from the words its files share, for example "Sunrise Bakery And Cafe", and Apply in
+  Review copies its files into `Other\<group name>`. Files alike to none stay in
+  `Other\Unsorted`. Adverts and filed files are never grouped.
+- **The owner's changes to groups:** rename, merge, split (ticked files leave; two or more make
+  a group of their own, one goes to Unsorted and never joins that group again) and "Move this
+  group to a folder" for a family member, with an offer to keep a rule from the words the files
+  share, so future files like these go to that folder. Copies already in `Other` follow.
+- **Optional word-meaning model.** The owner can select a folder holding an embedding model
+  (`model.onnx` and `vocab.txt`, a small BERT-style sentence model). Then likeness is
+  0.6 × the model's score + 0.4 × the shared words. The app never downloads a model. A model
+  that cannot run is reported, and grouping falls back to the words. Vectors of one model are
+  never compared with another's.
+- **Optional AI on this computer (off by default).** The owner can point the app at an AI
+  program running on this PC (llama.cpp server or Ollama). Only 127.x.x.x, `localhost` or
+  `[::1]` with a port is accepted; every other address is refused, also when the settings file
+  is edited by hand. After reading, files the rules could not place are tried with the rules
+  first, then sent to it: at most about 1,500 tokens each (the start of page 1, then lines with
+  names, IFSC codes, dates and amounts). The answer gives the folder, sender, date, amount, names
+  and numbers; Family Vault itself still decides the family member. A file that fails twice is
+  marked "AI could not read this one"; one failure never stops the queue. If the AI program is
+  not running, the step stops and nothing is marked.
+- "Find and sort my files" now has five steps: find, read, sort, AI (only when on), group.
+- **No web library.** The AI client is a small piece of code that can only open a connection to
+  this computer's own address; the offline proof still passes.
+- Screens: a Groups page and Settings › AI and grouping (plain for now; Prompt 7 polishes them).
+- Diagnostics: four new lines (grouping by words, the model runs, outside addresses refused, a
+  test AI on this computer answers as expected). Counts only.
+- New library: ONNX Runtime 1.17.3, for the optional model only. Newer versions need a newer
+  Microsoft C++ runtime than the one Java brings, and would not start. The installer keeps only
+  its Windows files (about 10 MB of the 88 MB download).
+
 ### Fixed — deletion safety review R1
 Report and tests: `docs/reviews/R1-deletion-safety.md`, `DeletionSafetyReviewTest`.
 - **Sorting stays in the chosen folders.** A folder link (junction) inside a chosen folder was

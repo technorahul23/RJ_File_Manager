@@ -93,7 +93,7 @@ class SortApi(private val ctx: ServerContext) {
             applying = sorting.isApplying,
             applyDone = sorting.applyDone,
             applyTotal = sorting.applyTotal,
-            counts = CountsDto(c.byRules, c.byAi, c.byOwner, c.waiting, c.ready, c.done, c.notDocuments),
+            counts = CountsDto(c.byRules, c.byAi, c.byOwner, c.waiting, c.ready, c.done, c.notDocuments, c.grouped),
             lastApplied = applied?.let { AppliedDto(it.refused, it.copied, it.moved, it.failed, it.keptInPlace) },
             lastRun = run?.let { RunDto(it.startedAt, it.mode.name, it.copied, it.moved, it.failed) },
         )
@@ -108,6 +108,7 @@ class SortApi(private val ctx: ServerContext) {
             settled = res?.settled?.name, memberBy = res?.memberBy.orEmpty(), positives = res?.positives.orEmpty(),
             negatives = res?.negatives.orEmpty(), rule = res?.rule.orEmpty(), confidence = r.confidence, check = r.check,
             originalHeld = r.originalHeld,
+            group = r.group,
         )
     }
 

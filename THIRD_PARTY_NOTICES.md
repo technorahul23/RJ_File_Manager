@@ -14,6 +14,12 @@ outside the family.
 | `hin.traineddata` (Hindi recognition data, `core/src/main/resources/tessdata/`) | Tesseract project, `tessdata_fast` set, https://github.com/tesseract-ocr/tessdata_fast. Fetched once on 15 Nov 2026 and committed; SHA-256 `4c73ffc59d497c186b19d1e90f5d721d678ea6b2e277b719bee4e2af12271825` | Apache License 2.0 |
 | `eng.traineddata` (English recognition data) | Inside the Tess4J library | Apache License 2.0 |
 
+## Library added for grouping (Prompt 6)
+
+| Library | Used for | Licence |
+|---|---|---|
+| ONNX Runtime (Microsoft), Java package with its Windows libraries | Running the word-meaning model the owner may add for grouping. Nothing is downloaded; it runs a model file the owner chose | MIT License |
+
 ## Library added for the duplicate finder (Prompt 5)
 
 | Library | Used for | Licence |

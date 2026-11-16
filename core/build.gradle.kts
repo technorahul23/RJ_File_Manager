@@ -51,6 +51,11 @@ dependencies {
     // cache holds no path and no text: the path is stored as a keyed hash (PrintCache).
     implementation(libs.sqlite.jdbc)
 
+    // --- Grouping (Prompt 6) ---
+    // ONNX Runtime, for the optional embedding model the owner chooses (a folder with model.onnx
+    // and vocab.txt). Off until the owner adds one; the app never downloads a model.
+    implementation(libs.onnxruntime)
+
     testImplementation(kotlin("test"))
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)

@@ -147,7 +147,7 @@ parts so far. **Later** = not started; the prompt that brings it is named.
 | `SheetReader.kt` | **Done** (Prompt 2) | kxml2 `KXmlParser` |
 | `Actions.kt` | **Done** (Prompt 2) | string keys and a lookup function instead of `R.string`/`getString` |
 | `KeystoreBox.kt` | **Done** (Prompt 2) | `SecretBox` copied (`SecretBox.kt`); `KeystoreBox` replaced by `DpapiBox.kt` |
-| `Grouping.kt` | **Done** (Prompt 2) | all but `EmbeddingModel`/`GemmaTextEmbedder` (optional ONNX embedder, Prompt 6); `TextEmbedder` kept |
+| `Grouping.kt` | **Done** (Prompts 2 and 6) | all but `EmbeddingModel`/`GemmaTextEmbedder`, replaced by `OnnxEmbedder` (`Embedding.kt`, Prompt 6). Prompt 6 changes: `GroupStore.State.apart` (files split off a group never join it again), kept by rename, merge and remove; `Grouper.group` takes it |
 | `Duplicates.kt` | **Done** (Prompts 2 and 5) | Prompt 2: `PhotoPrint` compare helpers, `TextPrint`, `FilePrint`, both stores, keep suggestion, grouping, last-copy check (copied, unchanged). Prompt 5: `PhotoPrint.of/hashOf` rewritten on `BufferedImage` in `PhotoHash.kt`. The PC's finder (`DuplicateService.kt`) is new: it uses the copied `TextPrint` and `PhotoPrint.percent/sameShape`; the copied stores, `suggestKeep` and `group` stay as the phone had them and are not used by it (the PC ranks by more rules, has Versions, and removes into the Holding area) |
 | `VaultSettings.kt` | **Partly** (Prompt 2) | `encryptedCategories`, `lastBackupAt`, `lastBackupPath`, `DEFAULT_ENCRYPTED`, `encryptedIn`; the rest with the code that uses it |
 | `PdfReader.kt` | **Done** (Prompt 3) | PDFBox 3 draws the pages (no Android `PdfRenderer`, no one-at-a-time gate); `BufferedImage`; heavy lane; shared `StuckGuard`. No `thumbnail` (screen, later) |
@@ -162,7 +162,8 @@ parts so far. **Later** = not started; the prompt that brings it is named.
 | `VaultBackup.kt` | **Later** (Prompt 9) | reads the search database (`SearchIndex`), which is not ported yet |
 | `SearchIndex.kt` | **Later** (with the search screen) | as planned below |
 | `Cas.kt`, `MoneySamples.kt`, `LabValues.kt`, `MedicalSamples.kt`, `Money.kt`, `Medical.kt`, `Reminders.kt` | **Later** | with the Money, Medical and Reminders modules |
-| Tier D files, `Gemma.kt` | **Not reused** | Android only |
+| `Gemma.kt` | **Partly** (Prompt 6) | only the prompt, the 1,500-token cut and the answer reader, as `AiPrompt` in `LocalAi.kt` (unchanged logic). The rest (LiteRT-LM engine, `GemmaPass`, `GemmaFailures`) is replaced by `LocalModel`, `SortService.askAi` and `AiFailures` |
+| Tier D files | **Not reused** | Android only. `GroupWorker.kt`'s `GroupPass` was read for the idea of `GroupWork` (and its `uniqueNames`) |
 
 ### Self-tests ported to JUnit (Prompt 2)
 
@@ -182,6 +183,19 @@ can save a chosen part of the plan; a failed copy is tried again when the owner 
 templates), `Categories.kt` (three default rules), `FolderScanner.kt` (the PC's other types).
 The "Encrypted" switch of `Catalog.Entry` and the FVT1 code are still there but never used
 for sorted copies (owner, 16 Nov 2026).
+
+### New on the PC (Prompt 6), not from the Android app
+
+`LocalAi.kt` (`LoopbackAddress`: loopback-only addresses; `LocalHttp`: the smallest HTTP/1.1
+client, a plain socket to 127.x.x.x or [::1] only; `LocalModel`: the OpenAI-style chat route of
+llama.cpp's server and Ollama; `AiSettings`, `AiFailures`, both sealed), `Embedding.kt`
+(`EmbedModel` folder check, `WordPiece` splitter, `OnnxEmbedder`, `TinyModel`: a tiny ONNX model
+written in memory for the tests and Diagnostics), `Groups.kt` (`GroupWork`: holding list, key
+words and vectors, grouping, views, split), `GroupSamples.kt` (made-up documents and
+`FakeModelServer`, a stand-in model server on 127.0.0.1), `GroupChecks.kt` (4 Diagnostics lines).
+`Sorting.kt` gained the AI step (`askAi`), `startStep`, grouped rows in the plan and the group
+actions. Server: `GroupRoutes.kt`, `GroupDto.kt`. Web: `GroupsPage.tsx`, `AiSettingsPage.tsx`.
+Tests: `LocalAiTest` (14), `GroupingServiceTest` (11), `EmbeddingTest` (4), `GroupApiTest` (4).
 
 ### New on the PC (Prompt 5), not from the Android app
 

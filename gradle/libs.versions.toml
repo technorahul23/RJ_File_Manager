@@ -19,6 +19,9 @@ twelvemonkeys = "3.13.1"
 metadata-extractor = "2.19.0"
 # Duplicate finder (Prompt 5): the fingerprint cache. Brings its own SQLite for Windows.
 sqlite-jdbc = "3.50.3.0"
+# Grouping (Prompt 6): the optional embedding model the owner adds. Runs the model file on
+# this PC only; it never downloads anything.
+onnxruntime = "1.17.3"
 
 [libraries]
 ktor-server-core = { module = "io.ktor:ktor-server-core-jvm", version.ref = "ktor" }
@@ -48,6 +51,7 @@ imageio-tiff = { module = "com.twelvemonkeys.imageio:imageio-tiff", version.ref 
 imageio-webp = { module = "com.twelvemonkeys.imageio:imageio-webp", version.ref = "twelvemonkeys" }
 metadata-extractor = { module = "com.drewnoakes:metadata-extractor", version.ref = "metadata-extractor" }
 sqlite-jdbc = { module = "org.xerial:sqlite-jdbc", version.ref = "sqlite-jdbc" }
+onnxruntime = { module = "com.microsoft.onnxruntime:onnxruntime", version.ref = "onnxruntime" }
 
 [plugins]
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }

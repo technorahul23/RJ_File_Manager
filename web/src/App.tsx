@@ -5,6 +5,8 @@ import { t, type StringKey } from './strings';
 import { HomePage } from './pages/HomePage';
 import { ReviewPage } from './pages/ReviewPage';
 import { DuplicatesPage } from './pages/DuplicatesPage';
+import { GroupsPage } from './pages/GroupsPage';
+import { AiSettingsPage } from './pages/AiSettingsPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { DiagnosticsPage } from './pages/DiagnosticsPage';
 import { SettingsFoldersPage, SettingsHeadsPage, SettingsMembersPage, SettingsRulesPage } from './pages/SortSettingsPages';
@@ -13,6 +15,7 @@ import { NotFoundPage } from './pages/NotFoundPage';
 const NAV: { path: string; label: StringKey }[] = [
   { path: '/', label: 'navHome' },
   { path: '/review', label: 'navReview' },
+  { path: '/groups', label: 'navGroups' },
   { path: '/duplicates', label: 'navDuplicates' },
   { path: '/settings', label: 'navSettings' },
 ];
@@ -23,6 +26,8 @@ function pageFor(path: string): ReactNode {
       return <HomePage />;
     case '/review':
       return <ReviewPage />;
+    case '/groups':
+      return <GroupsPage />;
     case '/duplicates':
       return <DuplicatesPage />;
     case '/settings':
@@ -37,6 +42,8 @@ function pageFor(path: string): ReactNode {
       return <SettingsMembersPage />;
     case '/settings/rules':
       return <SettingsRulesPage />;
+    case '/settings/ai':
+      return <AiSettingsPage />;
     default:
       return <NotFoundPage />;
   }

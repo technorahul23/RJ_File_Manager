@@ -1,3 +1,7 @@
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
+
 // app: the launcher. Starts the server, opens the browser, shows the tray icon.
 plugins {
     alias(libs.plugins.kotlin.jvm)
@@ -63,10 +67,40 @@ val runtimeModules = listOf(
     "jdk.management",
 )
 
+/**
+ * ONNX Runtime (the optional grouping model, Prompt 6) ships one jar with its libraries for every
+ * system plus Windows debug files. The app folder keeps only the Windows libraries, so the
+ * installer does not carry Linux and Mac files it can never use.
+ */
+val slimOnnxRuntime by tasks.registering {
+    group = "distribution"
+    description = "Keeps only the Windows libraries in the installed ONNX Runtime jar."
+    dependsOn(tasks.named("installDist"))
+    val lib = layout.buildDirectory.dir("install/app/lib")
+    doLast {
+        val dropped = Regex("^ai/onnxruntime/native/(linux|osx)-[^/]+/.*|.*\\.pdb$")
+        lib.get().asFile.listFiles { f -> f.name.startsWith("onnxruntime-") && f.name.endsWith(".jar") }?.forEach { jar ->
+            val slim = File(jar.parentFile, jar.name + ".slim")
+            ZipFile(jar).use { zip ->
+                ZipOutputStream(slim.outputStream().buffered()).use { out ->
+                    for (entry in zip.entries()) {
+                        if (dropped.matches(entry.name)) continue
+                        out.putNextEntry(ZipEntry(entry.name).apply { time = entry.time })
+                        if (!entry.isDirectory) zip.getInputStream(entry).use { it.copyTo(out) }
+                        out.closeEntry()
+                    }
+                }
+            }
+            if (!jar.delete() || !slim.renameTo(jar)) throw GradleException("Could not replace ${jar.name}")
+            println("ONNX Runtime: ${jar.name} now ${jar.length() / (1024 * 1024)} MB (Windows libraries only).")
+        }
+    }
+}
+
 val packageAppImage by tasks.registering(Exec::class) {
     group = "distribution"
     description = "Builds the app folder with its own Java runtime (build/jpackage/Family Vault)."
-    dependsOn(tasks.named("installDist"))
+    dependsOn(tasks.named("installDist"), slimOnnxRuntime)
     val input = layout.buildDirectory.dir("install/app/lib")
     inputs.dir(input)
     outputs.dir(jpackageDir)

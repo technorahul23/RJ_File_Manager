@@ -2,6 +2,8 @@
 // changes: package name; EmbeddingModel and GemmaTextEmbedder (Android AI Edge RAG) left out, the
 // TextEmbedder interface kept for an optional ONNX embedder later; Context -> AppContext;
 // android.util.Base64 -> java.util.Base64.
+// PC (Prompt 6): GroupStore.State.apart (documents the owner split off a group, never put back into
+// it), kept by rename, merge and remove; Grouper.group takes it; Group.namedBy may be "ai".
 package familyvault.core
 
 import org.json.JSONArray
@@ -223,19 +225,30 @@ class GroupStore(private val store: SealedJson) {
         }
     }
 
-    class State(val groups: List<Group>, val unsorted: List<String>, val byModel: Int, val byWords: Int)
+    class State(
+        val groups: List<Group>,
+        val unsorted: List<String>,
+        val byModel: Int,
+        val byWords: Int,
+        /** PC (Prompt 6): document path to the ids of groups the owner split it off; it never joins them again. */
+        val apart: Map<String, Set<String>> = emptyMap()
+    )
 
     /** The groups, or null when the store cannot be opened (it is never written over). */
     fun load(): State? {
         val o = store.load() ?: return null
         val groups = o.optJSONArray("groups")?.let { a -> (0 until a.length()).map { Group.fromJson(a.getJSONObject(it)) } }.orEmpty()
         val unsorted = o.optJSONArray("unsorted")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty()
-        return State(groups, unsorted, o.optInt("byModel"), o.optInt("byWords"))
+        val apart = o.optJSONObject("apart")?.let { a ->
+            a.keySet().associateWith { k -> a.optJSONArray(k)?.let { ids -> (0 until ids.length()).map { ids.getString(it) }.toSet() }.orEmpty() }
+        }.orEmpty()
+        return State(groups, unsorted, o.optInt("byModel"), o.optInt("byWords"), apart)
     }
 
     fun save(state: State): Boolean = store.save(
         JSONObject().put("groups", JSONArray(state.groups.map { it.toJson() })).put("unsorted", JSONArray(state.unsorted))
             .put("byModel", state.byModel).put("byWords", state.byWords)
+            .put("apart", JSONObject().also { a -> for ((path, ids) in state.apart) a.put(path, JSONArray(ids.toList())) })
     )
 
     fun isUnreadable(): Boolean = store.isUnreadable()
@@ -245,7 +258,7 @@ class GroupStore(private val store: SealedJson) {
     /** The owner's new name; the group is then kept as it is. */
     fun rename(id: String, name: String): Boolean = change { s ->
         val clean = Grouper.cleanName(name) ?: return@change null
-        State(s.groups.map { if (it.id == id) Group(it.id, clean, true, "owner", it.docs) else it }, s.unsorted, s.byModel, s.byWords)
+        State(s.groups.map { if (it.id == id) Group(it.id, clean, true, "owner", it.docs) else it }, s.unsorted, s.byModel, s.byWords, s.apart)
     }
 
     /** [fromId]'s documents join [intoId], which keeps its name and is then kept as it is. */
@@ -255,11 +268,11 @@ class GroupStore(private val store: SealedJson) {
         val groups = s.groups.filter { it.id != fromId }.map {
             if (it.id == intoId) Group(it.id, it.name, true, it.namedBy, (it.docs + from.docs).distinct()) else it
         }
-        State(groups, s.unsorted, s.byModel, s.byWords)
+        State(groups, s.unsorted, s.byModel, s.byWords, s.apart)
     }
 
     /** The group is gone once its documents are filed in a real category. */
-    fun remove(id: String): Boolean = change { s -> State(s.groups.filter { it.id != id }, s.unsorted, s.byModel, s.byWords) }
+    fun remove(id: String): Boolean = change { s -> State(s.groups.filter { it.id != id }, s.unsorted, s.byModel, s.byWords, s.apart) }
 
     private fun change(edit: (State) -> State?): Boolean = synchronized(this) {
         val state = load() ?: return false
@@ -320,9 +333,15 @@ object Grouper {
      * The groups for [docs] at [percent] similarity. [earlier] groups the owner renamed or
      * merged keep their documents that are still here; a new document joins the one it is most
      * like, if it is like enough. The rest are joined by average likeness, closest pairs first.
-     * Returns the clusters (2 or more documents) and the single documents.
+     * Returns the clusters (2 or more documents) and the single documents. PC: a document never
+     * joins a group named for it in [apart] (the owner split it off).
      */
-    fun group(docs: List<DocFeatures>, earlier: List<GroupStore.Group>, percent: Int): Pair<List<Cluster>, List<String>> {
+    fun group(
+        docs: List<DocFeatures>,
+        earlier: List<GroupStore.Group>,
+        percent: Int,
+        apart: Map<String, Set<String>> = emptyMap()
+    ): Pair<List<Cluster>, List<String>> {
         val limit = percent.coerceIn(MIN_PERCENT, MAX_PERCENT) / 100.0
         val byPath = docs.associateBy { it.path }
         val kept = earlier.filter { it.byOwner }.map { g -> g to g.docs.filter { it in byPath }.toMutableList() }.filter { it.second.isNotEmpty() }
@@ -330,7 +349,8 @@ object Grouper {
         val loose = mutableListOf<DocFeatures>()
         for (d in docs) {
             if (d.path in taken) continue
-            val best = kept.map { (_, members) -> members to members.map { similarity(d, byPath.getValue(it)) }.average() }
+            val best = kept.filter { (g, _) -> g.id !in apart[d.path].orEmpty() }
+                .map { (_, members) -> members to members.map { similarity(d, byPath.getValue(it)) }.average() }
                 .filter { it.second >= limit }.maxByOrNull { it.second }
             if (best != null) {
                 best.first += d.path

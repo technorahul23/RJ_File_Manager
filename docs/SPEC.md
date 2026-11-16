@@ -161,6 +161,21 @@ Classify in this order; stop at the first confident answer (`Classifier.kt`):
 - Whenever members, identifiers or rules change, every waiting file is tried with the rules
   again first.
 
+As built (Prompt 6), the AI step:
+- Off by default. The owner saves an address on this PC (127.x.x.x, `localhost`, `[::1]`, with
+  a port; written plainly, so `127.1` or a number for the whole address is refused) and turns it
+  on. Both llama.cpp's server and Ollama are reached through their OpenAI-style route
+  `/v1/chat/completions`; Ollama needs the model's name. No web library: a plain connection to
+  the loopback address only, checked again once connected; answers over 4 MB are refused.
+- The prompt is the phone's (seven lines back: category from the tree or `new: <name>`,
+  issuer, date, amount, names, identifiers, personal or not), with the phone's 1,500-token cut.
+- Each waiting file: the rules first; then the AI. One failure: tried once more at the end of
+  the same step; two (also across runs): "AI could not read this one" in "Check these". An
+  answer with none of the seven lines is a failure. Two minutes per file at most. If the AI
+  program is not running, the step stops and every file keeps waiting.
+- A file the AI step has read is not sent again; a rule added later that files it replaces the
+  AI's answer.
+
 **Plan, then apply (new on the PC).** "Find and sort my files" builds a plan: file → destination,
 reason, matched rule, confidence. The Review page shows it. Nothing is copied or moved until
 the owner presses Apply.
@@ -186,8 +201,8 @@ As built (Prompt 4):
   folder, so files can be sorted again without being read again. It will feed the search index.
 - "Always file <sender> under <head>": a sender on the issuers list gets that head as its
   usual one; any other sender is known by its name, which must be written in the document.
-- Not built yet: the optional AI step (Prompt 6); typing a password for a locked PDF; learning
-  a member's number from a correction. (Emptying the Holding area came with Prompt 5,
+- Not built yet: typing a password for a locked PDF; learning a member's number from a
+  correction. (The optional AI step came with Prompt 6, see above.) (Emptying the Holding area came with Prompt 5,
   section 7.)
 
 ## 6. Files that fit no head
@@ -203,6 +218,25 @@ As built (Prompt 4):
    rule from the words the group shares.
 6. Filed and advert files are never grouped. A renamed or merged group is fixed and may take
    new look-alikes.
+
+As built (Prompt 6):
+- The holding list: no head found, not filed, no advert sign. A file waiting for the AI step
+  counts only while the AI step is off; a file the AI step could not read counts.
+- Grouping runs as step 5 of "Find and sort my files" and on "Group now". Key words come from
+  the kept text (no second reading). Grouped files are in the plan as ready for
+  `Other/<group name>` (confidence "Look-alike group") and are copied by Apply like the rest.
+- Names come from the words the files share at the top, never from the AI, and never with a
+  digit. Two groups with the same name get "two", "three".
+- Split: the ticked files leave the group. Two or more become a group of their own; one goes to
+  Unsorted and is kept apart from the group it left. Both parts are then fixed.
+- "Move this group to a folder" needs a family member, as filing by hand in Review does. Only
+  the files still waiting move; a file a rule filed since keeps its folder. The rule kept is
+  the shared words at the top ("taught" phrase), which then decides the folder of look-alikes;
+  a member match is still needed to file one by itself.
+- The model: a folder the owner selects with `model.onnx` and `vocab.txt` (WordPiece, as BERT
+  models use). The first 4,000 characters, at most 256 pieces, averaged (or the model's own
+  sentence output). It runs on the processor through ONNX Runtime 1.17.3. A model that cannot
+  run: the words alone, and the screen says so.
 
 ## 7. Duplicates
 

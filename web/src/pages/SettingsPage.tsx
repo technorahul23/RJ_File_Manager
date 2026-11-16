@@ -7,6 +7,7 @@ const SORTING: { to: string; title: StringKey; hint: StringKey }[] = [
   { to: '/settings/heads', title: 'settingsHeads', hint: 'settingsHeadsHint' },
   { to: '/settings/members', title: 'settingsMembers', hint: 'settingsMembersHint' },
   { to: '/settings/rules', title: 'settingsRules', hint: 'settingsRulesHint' },
+  { to: '/settings/ai', title: 'settingsAi', hint: 'settingsAiHint' },
 ];
 
 const THEMES: { value: ThemeChoice; label: StringKey }[] = [
