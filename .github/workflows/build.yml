@@ -77,7 +77,18 @@ jobs:
       - name: Build the Windows installer
         run: ./gradlew :app:packageInstaller "-PversionCode=$env:VERSION_CODE" --console=plain
 
+      - name: Check the installer was built
+        run: |
+          $files = @(Get-ChildItem app/build/installer/*.exe -ErrorAction SilentlyContinue)
+          if ($files.Count -eq 0) { throw "No installer was built" }
+          $files | ForEach-Object { "{0}: {1:N0} MB" -f $_.Name, ($_.Length / 1MB) }
+
       - name: Upload the installer
+        # GitHub's storage for downloads can be full (500 MB on a free private account, counted
+        # again only every 6 to 12 hours). That is not a fault in the code, so it must not turn
+        # the build red: the step then shows a warning, and the installer is built on the PC
+        # instead. A missing installer is caught by the step above.
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: FamilyVault-1.0.${{ github.run_number }}-installer
@@ -90,6 +101,7 @@ jobs:
 
       - name: Upload test reports (only when something failed)
         if: failure()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: test-reports-${{ github.run_number }}
