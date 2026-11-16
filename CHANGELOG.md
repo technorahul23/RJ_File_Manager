@@ -4,6 +4,42 @@ Version numbers are `1.0.<GitHub run number>`.
 
 ## Unreleased
 
+### Added — the screens (Prompt 7)
+- **Home:** "Select folder" for the folders to look in and for the sorted files ("Find and sort
+  my files" stays greyed out with "Select a folder first" until one is chosen), one progress
+  bar for the whole process (find → read → sort → AI → save) with the step, files done of
+  total and time left, and cards for Review, Duplicates (groups and space to free), Holding
+  area and Search.
+- **Review:** the plan as a table (file, from, to, reason, how sure), filters (file name,
+  folder, how sure), select several files, change their folder together, "Apply to N
+  selected", Undo last run. "Check these" is split by kind: password PDFs, long documents,
+  books, unread pages, other. A preview of any file.
+- **Duplicates:** groups with the most space to free first; side-by-side view of the copy to
+  keep and another copy (preview, resolution, size, date, folder, % alike); suggestions
+  pre-ticked; keys K keep, R remove, ↑ ↓ choose a copy, → next group, ← previous; tabs Exact,
+  Similar photos, Similar documents, Versions; a summary to confirm before anything moves;
+  Undo the last removal. Protected copies and versions can never be ticked.
+- **Holding area page:** every held file, where it goes back to, why and until when, with
+  "Put back"; files held 30 days can be sent to the Recycle Bin.
+- **Search:** instant search as you type, English and Hindi with sound-alike words ("bijli",
+  "bijlee" and "बिजली" find the same bills), numbers and dates; filters by person, folder,
+  year and type; 50 rows a page. The index is SQLite FTS5 holding only keyed hashes of the
+  words (and of their first 1 to 6 letters, for search as you type); names and folders shown
+  for a hit are sealed with AES-256-GCM. It is brought up to date in the background.
+- **Previews** of photos and PDF first pages, made on request in memory and never saved; other
+  documents show the start of their kept text. Only files inside the chosen folders.
+  Settings › Privacy: "Hide previews" for screen sharing.
+- **Settings:** new pages Duplicates (the two limits, "Exact copies only", Selection assistant
+  order and preferred folder) and Backup and recovery (what protects the data today; the
+  passphrase and backup file come in Prompt 9).
+- **Diagnostics › Load demo data:** made-up files (people "Testwal", bills, a password PDF, a
+  book, copies, look-alike photos, versions, a Hindi bill) in a demo folder of the app's own,
+  with its own settings, keys and Holding area. While it is on, every page works on it and a
+  banner says so; "Leave the demo" goes back to the owner's own data, which is never touched.
+- Five Diagnostics lines: searchWords, searchFilters, searchSealed, previews, demoFiles.
+- Tests: `ScreenChecksTest`, `ScreenApiTest` (loads the demo data and checks every screen's
+  data: plan, check list, duplicates, Holding area, search, preview, leaving the demo).
+
 ### Added — grouping files that fit no folder, and optional AI on this computer (Prompt 6)
 - **Groups.** Files that fit no folder (no rule found one, not filed, not an advert) are put
   together with look-alikes, by the words they share. The shop's or sender's name at the top

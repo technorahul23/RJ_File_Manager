@@ -1,4 +1,5 @@
 import { Link } from '../Link';
+import { useHidePreviews } from '../Preview';
 import { t, type StringKey } from '../strings';
 import { useTheme, type ThemeChoice } from '../theme';
 
@@ -7,7 +8,9 @@ const SORTING: { to: string; title: StringKey; hint: StringKey }[] = [
   { to: '/settings/heads', title: 'settingsHeads', hint: 'settingsHeadsHint' },
   { to: '/settings/members', title: 'settingsMembers', hint: 'settingsMembersHint' },
   { to: '/settings/rules', title: 'settingsRules', hint: 'settingsRulesHint' },
+  { to: '/settings/duplicates', title: 'settingsDuplicates', hint: 'settingsDuplicatesHint' },
   { to: '/settings/ai', title: 'settingsAi', hint: 'settingsAiHint' },
+  { to: '/settings/backup', title: 'settingsBackup', hint: 'settingsBackupHint' },
 ];
 
 const THEMES: { value: ThemeChoice; label: StringKey }[] = [
@@ -18,6 +21,7 @@ const THEMES: { value: ThemeChoice; label: StringKey }[] = [
 
 export function SettingsPage() {
   const [theme, setTheme] = useTheme();
+  const [hidePreviews, setHidePreviews] = useHidePreviews();
   return (
     <section className="page">
       <h1>{t('settingsTitle')}</h1>
@@ -51,6 +55,14 @@ export function SettingsPage() {
             </label>
           ))}
         </fieldset>
+      </div>
+
+      <div className="card">
+        <h2>{t('settingsPrivacy')}</h2>
+        <label className="check">
+          <input type="checkbox" checked={hidePreviews} onChange={(e) => setHidePreviews(e.target.checked)} />
+          {t('hidePreviews')}
+        </label>
       </div>
 
       <div className="card row">

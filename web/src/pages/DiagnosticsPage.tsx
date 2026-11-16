@@ -1,6 +1,47 @@
 import { useCallback, useEffect, useState } from 'react';
+import { change, useLoad, type DemoState } from '../api';
 import { Link } from '../Link';
-import { checkLabel, t } from '../strings';
+import { checkLabel, reasonText, t, type StringKey } from '../strings';
+
+/** "Load demo data": made-up files that fill every screen. The owner's own files are not touched. */
+function DemoCard() {
+  const demo = useLoad<DemoState>('/api/demo', 1500);
+  const [message, setMessage] = useState('');
+  const d = demo.data;
+  const loading = d ? !['OFF', 'READY', 'FAILED'].includes(d.phase) : false;
+  const load = async () => {
+    setMessage('');
+    const r = await change('/api/demo/load');
+    if (!r.ok) setMessage(reasonText(r.reason));
+    await demo.reload();
+  };
+  const leave = async () => {
+    const r = await change('/api/demo/leave');
+    if (!r.ok) setMessage(reasonText(r.reason));
+    await demo.reload();
+  };
+  return (
+    <div className="card">
+      <h2>{t('demoTitle')}</h2>
+      <p className="hint">{t('demoIntro')}</p>
+      <div className="actions">
+        <button type="button" className="primary" disabled={loading} onClick={() => void load()}>
+          {d?.on ? t('demoLoadAgain') : t('demoLoad')}
+        </button>
+        {d?.on && (
+          <button type="button" disabled={loading} onClick={() => void leave()}>
+            {t('demoLeave')}
+          </button>
+        )}
+      </div>
+      <p aria-live="polite" className={d?.phase === 'FAILED' ? 'bad' : undefined}>
+        {d && t(`demoPhase_${d.phase}` as StringKey)}
+      </p>
+      {loading && <progress aria-label={t('demoTitle')} />}
+      {message && <p role="status">{message}</p>}
+    </div>
+  );
+}
 
 interface Check {
   id: string;
@@ -43,6 +84,8 @@ export function DiagnosticsPage() {
       </p>
       <h1>{t('diagnosticsTitle')}</h1>
       <p className="lead">{t('diagnosticsIntro')}</p>
+
+      <DemoCard />
 
       <div className="card" aria-live="polite">
         {state.kind === 'loading' && <p>{t('diagnosticsRunning')}</p>}

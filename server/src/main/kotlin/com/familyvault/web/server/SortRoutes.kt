@@ -112,6 +112,17 @@ class SortApi(private val ctx: ServerContext) {
         )
     }
 
+    private fun headOf(r: SortService.Row): String? = r.result?.category ?: r.group?.let { "${familyvault.core.Folders.OTHER}/$it" }
+
+    /** "Check these" by kind (Prompt 7): password PDFs, long documents, books, unread pages, the rest. */
+    private fun checkKind(r: SortService.Row): String = when (r.check) {
+        "LOCKED" -> "LOCKED"
+        "ASK_LONG", "TOO_SLOW" -> "LONG"
+        "SKIPPED_BOOK" -> "BOOK"
+        "PARTLY", "DAMAGED", "UNREADABLE", "NO_TEXT" -> "UNREAD"
+        else -> "OTHER"
+    }
+
     /** Opens the folder dialog on the PC and keeps what the owner picked. */
     private suspend fun pick(kind: String): OkDto {
         val dialog = ctx.pickFolder ?: return OkDto(false, "NO_PICKER")
@@ -137,12 +148,29 @@ class SortApi(private val ctx: ServerContext) {
         get("/api/sort/status") { call.send(io { status() }) }
         get("/api/sort/plan") {
             val state = call.request.queryParameters["state"]?.let { s -> SortService.RowState.entries.firstOrNull { it.name == s } }
-            val page = call.request.queryParameters["page"]?.toIntOrNull() ?: 0
+            val q = call.request.queryParameters
+            val page = q["page"]?.toIntOrNull() ?: 0
+            // Prompt 7: the Review filters (file name, folder, how sure, kind of check).
+            val name = q["name"]?.trim()?.takeIf { it.isNotEmpty() }
+            val head = q["head"]?.takeIf { it.isNotEmpty() }
+            val sure = q["sure"]?.takeIf { it.isNotEmpty() }
+            val kind = q["kind"]?.takeIf { it.isNotEmpty() }
             call.send(
                 io {
-                    val rows = plan().filter { state == null || it.state == state }
+                    val all = plan().filter { state == null || it.state == state }
+                    val rows = all.filter { r ->
+                        (name == null || File(r.path).name.contains(name, ignoreCase = true)) &&
+                            (head == null || headOf(r) == head || headOf(r)?.startsWith("$head/") == true) &&
+                            (sure == null || r.confidence == sure) &&
+                            (kind == null || checkKind(r) == kind)
+                    }
                     val range = Paging.range(rows.size, page)
-                    PlanDto(rows.slice(range).map { row(it) }, rows.size, Paging.clamp(rows.size, page), Paging.pages(rows.size))
+                    PlanDto(
+                        rows.slice(range).map { row(it) }, rows.size, Paging.clamp(rows.size, page), Paging.pages(rows.size),
+                        unfiltered = all.size,
+                        kinds = if (state == SortService.RowState.CHECK) all.groupingBy { checkKind(it) }.eachCount() else emptyMap(),
+                        heads = all.mapNotNull { headOf(it) }.distinct().sorted(),
+                    )
                 },
             )
         }

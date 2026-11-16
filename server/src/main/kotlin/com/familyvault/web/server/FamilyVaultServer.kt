@@ -53,16 +53,38 @@ class ServerContext(
     val pickFolder: (() -> java.io.File?)? = null,
     /** How sorting is made. Tests pass one with a Holding folder of its own. */
     private val makeSorting: (familyvault.core.AppContext) -> familyvault.core.SortService = { familyvault.core.SortService.forApp(it) },
+    /** How the demo's sorting is made (Prompt 7): its own data folder and its own Holding folder. */
+    internal val makeDemo: (familyvault.core.AppContext, java.io.File) -> familyvault.core.SortService =
+        { context, holding -> familyvault.core.SortService.forApp(context) { holding } },
 ) {
     val guard = LocalhostGuard(token, port)
 
     private val sortingLazy = lazy { makeSorting(familyvault.core.AppContext(paths.root.toFile())) }
 
-    /** Sorting into folders (Prompt 4). Made on first use. */
-    val sorting: familyvault.core.SortService get() = sortingLazy.value
+    @Volatile private var demoSorting: familyvault.core.SortService? = null
+
+    /**
+     * Sorting into folders (Prompt 4). Made on first use. While the demo data is on (Prompt 7),
+     * the demo's own sorting, so every screen works on the made-up files instead.
+     */
+    val sorting: familyvault.core.SortService get() = demoSorting ?: sortingLazy.value
+
+    /** True while the screens show the made-up demo data. */
+    val inDemo: Boolean get() = demoSorting != null
+
+    /** "Load demo data" in Diagnostics. */
+    val demo = DemoRunner(this)
+
+    /** Switches the screens to [service] (the demo), or back to the owner's own data with null. */
+    @Synchronized internal fun switchDemo(service: familyvault.core.SortService?) {
+        val old = demoSorting
+        demoSorting = service
+        if (old != null && old !== service) old.close()
+    }
 
     /** Stops the background work when the app quits; the next start carries on from the checkpoints. */
     fun close() {
+        switchDemo(null)
         if (sortingLazy.isInitialized()) sortingLazy.value.close()
     }
 
@@ -94,7 +116,9 @@ class ServerContext(
         familyvault.core.DuplicateChecks.all() +
         // Grouping and the optional AI: made-up documents grouped (also with a tiny model), outside
         // addresses refused, and the AI step against a stand-in server on 127.0.0.1.
-        familyvault.core.GroupChecks.all()
+        familyvault.core.GroupChecks.all() +
+        // The screens (Prompt 7): the encrypted search index, previews and the demo files.
+        familyvault.core.ScreenChecks.all()
 
     companion object {
         fun appVersion(): String {
@@ -201,6 +225,7 @@ fun Application.familyVaultModule(ctx: ServerContext) {
         SortApi(ctx).install(this)
         DuplicateApi(ctx).install(this)
         GroupApi(ctx).install(this)
+        ScreenApi(ctx).install(this)
         get("/api/{...}") {
             call.respond(HttpStatusCode.NotFound, ErrorDto("notFound"))
         }

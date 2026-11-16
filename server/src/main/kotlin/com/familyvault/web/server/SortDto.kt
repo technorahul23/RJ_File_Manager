@@ -178,7 +178,17 @@ data class RowDto(
 )
 
 @Serializable
-data class PlanDto(val rows: List<RowDto>, val total: Int, val page: Int, val pages: Int)
+data class PlanDto(
+    val rows: List<RowDto>,
+    val total: Int,
+    val page: Int,
+    val pages: Int,
+    /** Prompt 7: files of this state before the filters, and "Check these" by kind (LOCKED, LONG, BOOK, UNREAD, OTHER). */
+    val unfiltered: Int = 0,
+    val kinds: Map<String, Int> = emptyMap(),
+    /** The folders that rows of this state have, for the folder filter. */
+    val heads: List<String> = emptyList(),
+)
 
 /** [paths]: only these files of the plan; null for every ready file. */
 @Serializable

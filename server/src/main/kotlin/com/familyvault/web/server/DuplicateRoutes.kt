@@ -101,7 +101,8 @@ class DuplicateApi(private val ctx: ServerContext) {
             val page = call.request.queryParameters["page"]?.toIntOrNull() ?: 0
             call.send(
                 io {
-                    val all = views().filter { kind == null || it.group.kind == kind }
+                    // Prompt 7: the groups that free the most space first.
+                    val all = views().filter { kind == null || it.group.kind == kind }.sortedByDescending { it.freeable }
                     val range = Paging.range(all.size, page)
                     DupGroupsDto(all.slice(range).map { group(it) }, all.size, Paging.clamp(all.size, page), Paging.pages(all.size))
                 },

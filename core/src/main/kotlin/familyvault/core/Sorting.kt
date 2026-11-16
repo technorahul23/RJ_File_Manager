@@ -83,6 +83,13 @@ class SortService(
     /** The duplicate finder (Prompt 5). It shares this service's folders and Holding area. */
     val duplicates: DuplicateService get() = duplicatesLazy.value
 
+    private val searchLazy = lazy {
+        SearchIndex(File(dataDir, "search/index.db"), SealedJson(secret("search-secret.bin"), box(SearchIndex.KEY_ALIAS)))
+    }
+
+    /** The encrypted search index (Prompt 7). Brought up to date by [refreshSearch]. */
+    val search: SearchIndex get() = searchLazy.value
+
     private val readDir = File(dataDir, "jobs/reading")
     private val readerLazy = lazy(makeReader)
     private val readJobLazy = lazy { ReadJob(readDir, readerLazy.value, board, onFinished = ::onRead) }
@@ -1075,8 +1082,51 @@ class SortService(
         sortPhotos()
     }
 
+    // ---------------------------------------------------------------- search and previews (Prompt 7)
+
+    /** Every file in the plan, with its kept text, for the search index. For the owner's screen only. */
+    fun searchEntries(rows: List<Row> = plan()): List<SearchIndex.Entry> {
+        val reads = readRecords()
+        return rows.map { row ->
+            val r = row.result
+            val file = File(row.path)
+            val read = reads[row.path]
+            val modified = row.key.substringAfter(':').toLongOrNull() ?: file.lastModified()
+            val year = r?.date?.take(4)?.takeIf { y -> y.length == 4 && y.all { it.isDigit() } }
+                ?: java.time.Instant.ofEpochMilli(modified).atZone(java.time.ZoneId.systemDefault()).year.toString()
+            SearchIndex.Entry(
+                path = row.path, key = row.key, name = file.name, folder = file.parent.orEmpty(), to = row.to,
+                memberIds = r?.memberIds.orEmpty(), memberNames = row.memberNames,
+                head = r?.category?.takeIf { row.state != RowState.CHECK } ?: row.group?.let { "${Folders.OTHER}/$it" },
+                date = r?.date, year = year, type = read?.type?.name ?: DocType.OTHER.name,
+                text = texts.get(row.path, row.key)
+            )
+        }
+    }
+
+    /** Brings the search index in line with the plan. Returns the rows that changed (a count). */
+    fun refreshSearch(): Int = search.update(searchEntries())
+
+    /** The first [max] letters kept from reading [path], while the file is unchanged; for a preview on screen. */
+    fun keptText(path: String, max: Int = 1_500): String? {
+        val file = File(path)
+        if (!file.isFile) return null
+        return texts.get(path, ReadRecord.keyOf(file))?.take(max)
+    }
+
+    /** True when [path] is inside a folder the owner chose (to scan, protected, or the destination). */
+    fun isInChosenFolders(path: String): Boolean {
+        val real = runCatching { File(path).canonicalFile }.getOrNull() ?: return false
+        val roots = settings.scanFolders + settings.protectedFolders + listOfNotNull(settings.destination)
+        return roots.any { root ->
+            val r = runCatching { File(root).canonicalFile }.getOrNull() ?: return@any false
+            generateSequence(real.parentFile) { it.parentFile }.any { it == r }
+        }
+    }
+
     override fun close() {
         stop()
+        if (searchLazy.isInitialized()) searchLazy.value.close()
         if (duplicatesLazy.isInitialized()) duplicatesLazy.value.close()
         watchdog.close()
         if (readerLazy.isInitialized()) runCatching { readerLazy.value.ocr.close() }
@@ -1111,13 +1161,14 @@ class SortService(
         private val HANDLED = setOf(SavedFiles.State.SAVED, SavedFiles.State.DELETED, SavedFiles.State.TRASHED, SavedFiles.State.ERASED)
 
         /** The app's own sorting, in the app data folder, with Windows key protection. */
-        fun forApp(context: AppContext): SortService {
+        fun forApp(context: AppContext, holdingRootFor: (File) -> File? = { HoldingArea.driveHolding(it) }): SortService {
             val keys = File(context.dataDir, "keys/dpapi")
             return SortService(
                 context.dataDir,
                 KeyRing(KeyRing.fileFor(context)) { DpapiBox(it, keys) },
                 DpapiBox(SaveJob.FILE_KEY_ALIAS, keys),
-                { DocumentReader.forApp(context, HeavyLane()) }
+                { DocumentReader.forApp(context, HeavyLane()) },
+                holdingRootFor
             )
         }
     }

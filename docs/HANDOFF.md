@@ -2,6 +2,58 @@
 
 Notes from one working session to the next. Newest first. Read `CLAUDE.md` first; it wins.
 
+## Prompt 7 (screens): built and checked by hand on this PC, 16 Nov 2026
+
+**To continue:** see "Still open". Branch `screens/prompt-7`, cut from `grouping/prompt-6`
+with `fix/r1-deletion-safety` (R1-F6, R1-F7) merged in.
+
+### Where it stands
+
+- Committed on this PC. Not pushed yet: `grouping/prompt-6` is not on GitHub either, and this
+  branch holds it. Merge order for the owner: 1, 2, 3, 4, 5, R1 fixes, 6, then this one.
+- Checked on this PC (Android Studio's Java 21, Gradle offline):
+  `gradlew build proveOffline --offline -x :web:npmInstall` **passes**: 162 tests in `core`,
+  17 in `server`, 6 in `app`, and the offline proof. New: `ScreenChecksTest`, `ScreenApiTest` (2).
+- **Clicked through by hand** in a browser against "Load demo data", on a throw-away data
+  folder (no screenshots): Home cards and progress; Review table, filters, "Check these" kinds,
+  a PDF preview, bulk "Change folder", "Apply to 2 selected", Undo; Duplicates tabs, K / R /
+  arrow keys (a protected copy cannot be ticked), summary, confirm, Undo; Holding area "Put
+  back"; Search in English, Hindi, sound-alike, numbers, dates and filters; Settings ›
+  Duplicates (limits, Selection assistant add / order / reset); every other Settings page;
+  Diagnostics 53 of 53; leaving the demo. No page scrolls sideways at 1366×768 or 2560×1440.
+  No error in the browser's console.
+- **Not checked:** the GitHub build; the real folder window; screen readers; Hindi labels
+  (none yet, strings file only); search speed with 50,000 documents (the index keeps hit
+  details in memory, about 1 KB each); previews of very large photos or PDFs.
+
+### Decisions taken
+
+1. **Search index = FTS5 of keyed hashes.** SQLite FTS5 cannot encrypt, so each word is stored
+   as an HMAC token, and also its first 1 to 6 letters (search as you type). Hit details are
+   sealed. Filters (person, folder, year, type) run in memory on the opened details. The index
+   refreshes in the background at most every 20 seconds while Search is used, and on demand.
+   An unfinished last word longer than 6 letters matches on its first 6.
+2. **Previews by POST, never in an address.** `/api/preview` takes the path in the body, only
+   for files inside the chosen folders, and answers a JPEG as a `data:` address made in memory
+   (`MemoryCacheImageOutputStream`, not ImageIO's cache file).
+3. **Demo data in its own folder** (`<app data>\demo`, marked by `family-vault-demo.txt`), with
+   its own `SortService` (own keys, settings, Holding folder). `ServerContext.sorting` returns
+   the demo's while it is on; every route already used `ctx.sorting`. Loading again clears only
+   a folder that is named `demo`, sits in the app data folder and has the marker.
+4. Duplicate groups are listed with the most space to free first (server side, so pages agree).
+5. Bulk "Change folder" is one correction per file (the same route as "Change"), without
+   "Always file …" rules.
+6. Backup and recovery page only says what protects the data today; setting a passphrase and
+   the FVB1 backup are Prompt 9 (they touch encryption and recovery).
+
+### Still open
+
+1. Owner: push `grouping/prompt-6` and this branch, open the pull requests, wait for the
+   GitHub build. Then "OK to merge" after the earlier ones.
+2. Typing a password for a locked PDF still has no screen (a hint says so in "Check these").
+3. Plural words ("1 files") are not handled in the strings file yet.
+
+
 ## Prompt 6 (grouping and optional local AI): built and tested on this PC, 16 Nov 2026
 
 **To continue:** see "Still open". The branch is `grouping/prompt-6`, cut from

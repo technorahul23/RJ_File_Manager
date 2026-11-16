@@ -1,17 +1,18 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import {
   change,
   getJson,
   postJson,
   useLoad,
   type Lists,
-  type Plan,
+  type PlanPage,
   type Row,
   type Setup,
   type Status,
   type Undone,
 } from '../api';
 import { Link } from '../Link';
+import { Preview } from '../Preview';
 import { checkText, headText, reasonText, ruleText, signText, t, type StringKey } from '../strings';
 
 type Tab = 'READY' | 'CHECK' | 'DONE';
@@ -100,25 +101,112 @@ function ChangeForm({ row, lists, onDone }: { row: Row; lists: Lists; onDone: (m
   );
 }
 
+const SURE = ['HIGH', 'MEDIUM', 'LOW', 'OWNER', 'GROUP'];
+const KINDS = ['ALL', 'LOCKED', 'LONG', 'BOOK', 'UNREAD', 'OTHER'];
+
+/** The value of [value], only once it has stopped changing for [ms]. */
+function useSettled<T>(value: T, ms: number): T {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSettled(value), ms);
+    return () => window.clearTimeout(timer);
+  }, [value, ms]);
+  return settled;
+}
+
+/** Changes the folder of several files at once, one correction each (the same as "Change" on one file). */
+function BulkChange({
+  rows,
+  lists,
+  onDone,
+}: {
+  rows: Row[];
+  lists: Lists;
+  onDone: (message: string) => void;
+}) {
+  const [memberId, setMemberId] = useState('');
+  const [head, setHead] = useState(lists.heads[0]?.label ?? '');
+  const [saving, setSaving] = useState(false);
+  const missing = memberId ? 0 : rows.filter((r) => r.memberIds.length === 0).length;
+
+  const save = async () => {
+    setSaving(true);
+    let ok = 0;
+    for (const r of rows) {
+      const who = memberId || r.memberIds[0];
+      if (!who) continue;
+      const done = await change('/api/sort/correct', { path: r.path, memberId: who, head, issuer: r.issuer, remember: false });
+      if (done.ok) ok++;
+    }
+    setSaving(false);
+    onDone(t('reviewBulkDone', { ok, n: rows.length }));
+  };
+
+  return (
+    <div className="card">
+      <h2>{t('reviewBulkTitle')}</h2>
+      <div className="form inline">
+        <label>
+          {t('reviewBulkMember')}
+          <select value={memberId} onChange={(e) => setMemberId(e.target.value)}>
+            <option value="">{t('reviewBulkKeepMember')}</option>
+            {lists.members.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          {t('reviewBulkHead')}
+          <select value={head} onChange={(e) => setHead(e.target.value)}>
+            {lists.heads.map((h) => (
+              <option key={h.label} value={h.label}>
+                {headText(h.label)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button type="button" className="primary" disabled={saving || !head || rows.length === 0} onClick={() => void save()}>
+          {t('reviewBulkButton')}
+        </button>
+      </div>
+      {missing > 0 && <p className="warn">{t('reviewBulkNoPerson', { n: missing })}</p>}
+    </div>
+  );
+}
+
 export function ReviewPage() {
   const status = useLoad<Status>('/api/sort/status', 2000);
   const setup = useLoad<Setup>('/api/sort/setup');
   const lists = useLoad<Lists>('/api/sort/lists');
   const [tab, setTab] = useState<Tab>('READY');
   const [page, setPage] = useState(0);
-  const [plan, setPlan] = useState<Plan | null>(null);
+  const [plan, setPlan] = useState<PlanPage | null>(null);
   const [open, setOpen] = useState<string | null>(null);
+  const [previewOf, setPreviewOf] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [message, setMessage] = useState('');
+  const [name, setName] = useState('');
+  const [head, setHead] = useState('');
+  const [sure, setSure] = useState('');
+  const [kind, setKind] = useState('ALL');
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const nameSettled = useSettled(name, 250);
 
   const s = status.data;
   const loadPlan = useCallback(async () => {
+    const q = new URLSearchParams({ state: tab, page: String(page) });
+    if (nameSettled.trim()) q.set('name', nameSettled.trim());
+    if (head) q.set('head', head);
+    if (sure) q.set('sure', sure);
+    if (tab === 'CHECK' && kind !== 'ALL') q.set('kind', kind);
     try {
-      setPlan(await getJson<Plan>(`/api/sort/plan?state=${tab}&page=${page}`));
+      setPlan(await getJson<PlanPage>(`/api/sort/plan?${q.toString()}`));
     } catch {
       setPlan(null);
     }
-  }, [tab, page]);
+  }, [tab, page, nameSettled, head, sure, kind]);
 
   // The list is loaded again whenever the counts change (a run, an Apply or an Undo moved on).
   const stamp = s ? `${s.counts.ready}/${s.counts.waiting}/${s.counts.done}/${s.applying}` : '';
@@ -132,11 +220,12 @@ export function ReviewPage() {
     await loadPlan();
   };
 
-  const apply = async () => {
+  const apply = async (paths: string[] | null) => {
     setConfirming(false);
     setMessage('');
-    const done = await change('/api/sort/apply');
+    const done = await change('/api/sort/apply', paths ? { paths } : {});
     if (!done.ok) setMessage(reasonText(done.reason));
+    else setSelected(new Set());
     await status.reload();
   };
 
@@ -155,9 +244,40 @@ export function ReviewPage() {
     await refresh();
   };
 
+  const switchTab = (next: Tab) => {
+    setTab(next);
+    setPage(0);
+    setOpen(null);
+    setPreviewOf(null);
+    setSelected(new Set());
+    setHead('');
+    setSure('');
+    setKind('ALL');
+  };
+
+  const toggle = (path: string) =>
+    setSelected((now) => {
+      const next = new Set(now);
+      if (next.has(path)) next.delete(path);
+      else next.add(path);
+      return next;
+    });
+
+  const rows = plan?.rows ?? [];
+  const allOnPage = rows.length > 0 && rows.every((r) => selected.has(r.path));
+  const togglePage = () =>
+    setSelected((now) => {
+      const next = new Set(now);
+      rows.forEach((r) => (allOnPage ? next.delete(r.path) : next.add(r.path)));
+      return next;
+    });
+  const selectedRows = rows.filter((r) => selected.has(r.path));
+
   const moveMode = setup.data?.mode === 'MOVE';
   const applied = s?.lastApplied;
   const busy = (s?.applying ?? false) || (s?.running ?? false);
+  const applyCount = tab === 'READY' && selected.size > 0 ? selected.size : (s?.counts.ready ?? 0);
+  const filtered = name !== '' || head !== '' || sure !== '' || kind !== 'ALL';
 
   return (
     <section className="page wide">
@@ -174,21 +294,29 @@ export function ReviewPage() {
       <div className="card">
         <h2>{t('applyTitle')}</h2>
         <p className="hint">{moveMode ? t('applyHintMove') : t('applyHintCopy')}</p>
-        {!setup.data?.destination && <p className="hint">{t('homeSelectDestinationFirst')}</p>}
+        {!setup.data?.destination && <p className="warn">{t('homeSelectDestinationFirst')}</p>}
         <div className="actions">
           {!confirming ? (
             <button
               type="button"
               className="primary"
-              disabled={!s || s.counts.ready === 0 || busy || !setup.data?.destination}
-              onClick={() => (moveMode ? setConfirming(true) : void apply())}
+              disabled={!s || applyCount === 0 || busy || !setup.data?.destination}
+              onClick={() => (moveMode ? setConfirming(true) : void apply(tab === 'READY' && selected.size > 0 ? [...selected] : null))}
             >
-              {s?.applying ? t('applyRunning') : t('applyButton', { n: s?.counts.ready ?? 0 })}
+              {s?.applying
+                ? t('applyRunning')
+                : tab === 'READY' && selected.size > 0
+                  ? t('reviewApplySelected', { n: selected.size })
+                  : t('applyButton', { n: s?.counts.ready ?? 0 })}
             </button>
           ) : (
             <>
-              <span>{t('applyConfirmMove', { n: s?.counts.ready ?? 0 })}</span>
-              <button type="button" className="primary" onClick={() => void apply()}>
+              <span className="warn">{t('applyConfirmMove', { n: applyCount })}</span>
+              <button
+                type="button"
+                className="primary"
+                onClick={() => void apply(tab === 'READY' && selected.size > 0 ? [...selected] : null)}
+              >
                 {t('applyYes')}
               </button>
               <button type="button" onClick={() => setConfirming(false)}>
@@ -196,6 +324,9 @@ export function ReviewPage() {
               </button>
             </>
           )}
+          <button type="button" disabled={!s?.lastRun || busy} onClick={() => void undo()}>
+            {t('undoButton')}
+          </button>
         </div>
         {s?.applying && s.applyTotal > 0 && (
           <>
@@ -203,7 +334,6 @@ export function ReviewPage() {
             <progress value={s.applyDone} max={s.applyTotal} aria-label={t('applyTitle')} />
           </>
         )}
-        {/* Shown until that run is undone. */}
         {applied && s?.lastRun && !s.applying && !applied.refused && (applied.copied > 0 || applied.failed > 0) && (
           <p role="status">
             {t('applyResult', { copied: applied.copied, failed: applied.failed })}
@@ -211,21 +341,11 @@ export function ReviewPage() {
             {applied.keptInPlace > 0 && ` ${t('applyKept', { n: applied.keptInPlace })}`}
           </p>
         )}
-
-        <h2 className="spaced">{t('undoTitle')}</h2>
-        <p className="hint">{t('undoHint')}</p>
-        <div className="actions">
-          <button type="button" disabled={!s?.lastRun || busy} onClick={() => void undo()}>
-            {t('undoButton')}
-          </button>
-          {s?.lastRun ? (
-            <span className="hint">
-              {t('undoLastRun', { when: new Date(s.lastRun.at).toLocaleString(), copied: s.lastRun.copied })}
-            </span>
-          ) : (
-            <span className="hint">{t('undoNothing')}</span>
-          )}
-        </div>
+        <p className="hint">
+          {s?.lastRun
+            ? t('undoLastRun', { when: new Date(s.lastRun.at).toLocaleString(), copied: s.lastRun.copied })
+            : t('undoNothing')}
+        </p>
         {message && <p role="status">{message}</p>}
       </div>
 
@@ -237,11 +357,7 @@ export function ReviewPage() {
             role="tab"
             aria-selected={tab === tb.id}
             className={tab === tb.id ? 'active' : undefined}
-            onClick={() => {
-              setTab(tb.id);
-              setPage(0);
-              setOpen(null);
-            }}
+            onClick={() => switchTab(tb.id)}
           >
             {t(tb.label, {
               n: s ? (tb.id === 'READY' ? s.counts.ready : tb.id === 'CHECK' ? s.counts.waiting : s.counts.done) : 0,
@@ -250,55 +366,217 @@ export function ReviewPage() {
         ))}
       </div>
 
-      {plan && plan.rows.length === 0 && <p className="empty">{t(`reviewEmpty_${tab}` as StringKey)}</p>}
-      {plan && plan.rows.length > 0 && (
-        <ul className="plan">
-          {plan.rows.map((row) => (
-            <li key={row.path}>
-              <div className="plan-main">
-                <div>
-                  <strong>{row.name}</strong>
-                  <span className="path block">{row.folder}</span>
-                </div>
-                <div>
-                  {row.to ? (
-                    <>
-                      <span className="hint">{row.state === 'DONE' ? t('planNowAt') : t('planGoesTo')}</span>
-                      <span className="path block">{row.to}</span>
-                      {row.originalHeld && <span className="hint block">{t('planOriginalHeld')}</span>}
-                    </>
-                  ) : (
-                    <span className="hint">{t('planNoPlace')}</span>
-                  )}
-                </div>
-                <div>
-                  <Why row={row} />
-                  {row.state !== 'CHECK' && (
-                    <span className={`badge ${row.confidence === 'LOW' ? 'bad' : 'good'}`}>
-                      {t(`confidence_${row.confidence}` as StringKey)}
-                    </span>
-                  )}
-                </div>
-                <div>
-                  <button type="button" className="small" onClick={() => setOpen(open === row.path ? null : row.path)}>
-                    {open === row.path ? t('cancel') : row.state === 'CHECK' ? t('planFile') : t('planChange')}
-                  </button>
-                </div>
-              </div>
-              {open === row.path && lists.data && (
-                <ChangeForm
-                  row={row}
-                  lists={lists.data}
-                  onDone={(m) => {
-                    setOpen(null);
-                    setMessage(m);
-                    void refresh();
-                  }}
-                />
-              )}
-            </li>
+      {tab === 'CHECK' && plan && (
+        <div className="chips" role="group" aria-label={t('reviewChecks')}>
+          {KINDS.map((k) => (
+            <button
+              key={k}
+              type="button"
+              className={kind === k ? 'chip active' : 'chip'}
+              aria-pressed={kind === k}
+              onClick={() => {
+                setKind(k);
+                setPage(0);
+              }}
+            >
+              {t(`checkKind_${k}` as StringKey)} (
+              {k === 'ALL' ? plan.unfiltered : (plan.kinds[k] ?? 0)})
+            </button>
           ))}
-        </ul>
+        </div>
+      )}
+      {tab === 'CHECK' && kind === 'LOCKED' && <p className="hint">{t('reviewLockedHint')}</p>}
+
+      <div className="filters" role="search" aria-label={t('reviewFilters')}>
+        <label>
+          {t('reviewFilterName')}
+          <input
+            type="text"
+            value={name}
+            onChange={(e) => {
+              setName(e.target.value);
+              setPage(0);
+            }}
+            autoComplete="off"
+          />
+        </label>
+        <label>
+          {t('reviewFilterHead')}
+          <select
+            value={head}
+            onChange={(e) => {
+              setHead(e.target.value);
+              setPage(0);
+            }}
+          >
+            <option value="">{t('reviewFilterAll')}</option>
+            {(plan?.heads ?? []).map((h) => (
+              <option key={h} value={h}>
+                {headText(h)}
+              </option>
+            ))}
+          </select>
+        </label>
+        {tab !== 'CHECK' && (
+          <label>
+            {t('reviewFilterSure')}
+            <select
+              value={sure}
+              onChange={(e) => {
+                setSure(e.target.value);
+                setPage(0);
+              }}
+            >
+              <option value="">{t('reviewFilterAll')}</option>
+              {SURE.map((c) => (
+                <option key={c} value={c}>
+                  {t(`confidence_${c}` as StringKey)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {filtered && (
+          <button
+            type="button"
+            onClick={() => {
+              setName('');
+              setHead('');
+              setSure('');
+              setKind('ALL');
+              setPage(0);
+            }}
+          >
+            {t('reviewFilterClear')}
+          </button>
+        )}
+      </div>
+
+      {tab !== 'DONE' && selectedRows.length > 0 && lists.data && (
+        <BulkChange
+          rows={selectedRows}
+          lists={lists.data}
+          onDone={(m) => {
+            setMessage(m);
+            setSelected(new Set());
+            void refresh();
+          }}
+        />
+      )}
+
+      {plan && rows.length === 0 && (
+        <p className="empty">{plan.unfiltered > 0 ? t('reviewNoMatch') : t(`reviewEmpty_${tab}` as StringKey)}</p>
+      )}
+      {plan && rows.length > 0 && (
+        <>
+          <p className="hint" aria-live="polite">
+            {t('reviewSelected', { n: selected.size })}
+            {selected.size > 0 && (
+              <>
+                {' '}
+                <button type="button" className="small" onClick={() => setSelected(new Set())}>
+                  {t('reviewSelectNone')}
+                </button>
+              </>
+            )}
+          </p>
+          <div className="table-wrap">
+            <table className="data">
+              <thead>
+                <tr>
+                  <th scope="col" className="narrow">
+                    <input type="checkbox" checked={allOnPage} onChange={togglePage} aria-label={t('reviewSelectPage')} />
+                  </th>
+                  <th scope="col">{t('reviewColFile')}</th>
+                  <th scope="col">{t('reviewColFrom')}</th>
+                  <th scope="col">{t('reviewColTo')}</th>
+                  <th scope="col">{t('reviewColReason')}</th>
+                  <th scope="col">{t('reviewColSure')}</th>
+                  <th scope="col">
+                    <span className="visually-hidden">{t('planChange')}</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row) => (
+                  <Fragment key={row.path}>
+                    <tr className={selected.has(row.path) ? 'selected' : undefined}>
+                      <td className="narrow">
+                        <input
+                          type="checkbox"
+                          checked={selected.has(row.path)}
+                          onChange={() => toggle(row.path)}
+                          aria-label={t('reviewSelectRow', { name: row.name })}
+                        />
+                      </td>
+                      <td>
+                        <strong className="file-name">{row.name}</strong>
+                        <button
+                          type="button"
+                          className="link"
+                          aria-expanded={previewOf === row.path}
+                          onClick={() => setPreviewOf(previewOf === row.path ? null : row.path)}
+                        >
+                          {previewOf === row.path ? t('previewClose') : t('preview')}
+                        </button>
+                      </td>
+                      <td>
+                        <span className="path">{row.folder}</span>
+                      </td>
+                      <td>
+                        {row.to ? (
+                          <>
+                            <span className="path">{row.to}</span>
+                            {row.originalHeld && <span className="hint block">{t('planOriginalHeld')}</span>}
+                          </>
+                        ) : (
+                          <span className="hint">{t('planNoPlace')}</span>
+                        )}
+                      </td>
+                      <td>
+                        <Why row={row} />
+                      </td>
+                      <td>
+                        {row.state !== 'CHECK' && (
+                          <span className={`badge ${row.confidence === 'LOW' ? 'warn' : 'good'}`}>
+                            {t(`confidence_${row.confidence}` as StringKey)}
+                          </span>
+                        )}
+                      </td>
+                      <td>
+                        <button type="button" className="small" onClick={() => setOpen(open === row.path ? null : row.path)}>
+                          {open === row.path ? t('cancel') : row.state === 'CHECK' ? t('planFile') : t('planChange')}
+                        </button>
+                      </td>
+                    </tr>
+                    {previewOf === row.path && (
+                      <tr className="expanded">
+                        <td colSpan={7}>
+                          <Preview path={row.path} name={row.name} />
+                        </td>
+                      </tr>
+                    )}
+                    {open === row.path && lists.data && (
+                      <tr className="expanded">
+                        <td colSpan={7}>
+                          <ChangeForm
+                            row={row}
+                            lists={lists.data}
+                            onDone={(m) => {
+                              setOpen(null);
+                              setMessage(m);
+                              void refresh();
+                            }}
+                          />
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
       {plan && plan.pages > 1 && (
         <div className="actions">

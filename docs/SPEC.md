@@ -313,6 +313,12 @@ Instant search as you type over the encrypted FTS5 index. English and Hindi with
 keys (`SearchWords`: "bijli", "bijlee" and "बिजली" match), numbers without commas, dates and
 amounts as words. Filters: member, head, year, type. 50 rows a page.
 
+As built (Prompt 7): FTS5 holds only keyed hashes (HMAC-SHA-256) of each word and of its first
+1 to 6 letters; what a hit shows (name, folder, head, people, year, type) is sealed with
+AES-256-GCM, the path only as a keyed hash. The index is built from the kept text of each
+planned file and refreshed in the background. Previews are made on request in memory and
+never saved; "Hide previews" is in Settings › Privacy.
+
 ## 9. Security and privacy
 
 - Sorted copies are never encrypted (owner, 16 Nov 2026). The app's own small data files

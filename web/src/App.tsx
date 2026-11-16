@@ -11,12 +11,17 @@ import { SettingsPage } from './pages/SettingsPage';
 import { DiagnosticsPage } from './pages/DiagnosticsPage';
 import { SettingsFoldersPage, SettingsHeadsPage, SettingsMembersPage, SettingsRulesPage } from './pages/SortSettingsPages';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { HoldingPage } from './pages/HoldingPage';
+import { SearchPage } from './pages/SearchPage';
+import { SettingsBackupPage, SettingsDuplicatesPage } from './pages/MoreSettingsPages';
+import { change, useLoad, type DemoState } from './api';
 
 const NAV: { path: string; label: StringKey }[] = [
   { path: '/', label: 'navHome' },
   { path: '/review', label: 'navReview' },
   { path: '/groups', label: 'navGroups' },
   { path: '/duplicates', label: 'navDuplicates' },
+  { path: '/search', label: 'navSearch' },
   { path: '/settings', label: 'navSettings' },
 ];
 
@@ -30,6 +35,14 @@ function pageFor(path: string): ReactNode {
       return <GroupsPage />;
     case '/duplicates':
       return <DuplicatesPage />;
+    case '/duplicates/holding':
+      return <HoldingPage />;
+    case '/search':
+      return <SearchPage />;
+    case '/settings/duplicates':
+      return <SettingsDuplicatesPage />;
+    case '/settings/backup':
+      return <SettingsBackupPage />;
     case '/settings':
       return <SettingsPage />;
     case '/settings/diagnostics':
@@ -51,6 +64,20 @@ function pageFor(path: string): ReactNode {
 
 function isActive(navPath: string, path: string): boolean {
   return navPath === '/' ? path === '/' : path === navPath || path.startsWith(navPath + '/');
+}
+
+/** While the demo data is on, every page says so, with a way out. */
+function DemoBanner() {
+  const demo = useLoad<DemoState>('/api/demo', 5000);
+  if (!demo.data?.on) return null;
+  return (
+    <div className="banner" role="status">
+      <span>{t('demoBanner')}</span>
+      <button type="button" className="small" onClick={() => void change('/api/demo/leave').then(() => window.location.reload())}>
+        {t('demoLeave')}
+      </button>
+    </div>
+  );
 }
 
 export function App() {
@@ -77,6 +104,7 @@ export function App() {
           </ul>
         </nav>
       </header>
+      <DemoBanner />
       <main id="main">{pageFor(path)}</main>
     </>
   );

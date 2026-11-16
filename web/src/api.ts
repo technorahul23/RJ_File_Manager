@@ -270,3 +270,170 @@ export function useLoad<T>(path: string, everyMs?: number): { data: T | null; fa
   }, [reload, everyMs]);
   return { data, failed, reload };
 }
+
+// ---- Prompt 7: duplicates, Holding area, search, previews, demo data
+
+export interface PlanPage extends Plan {
+  unfiltered: number;
+  kinds: Record<string, number>;
+  heads: string[];
+}
+
+export interface DupCounts {
+  groups: number;
+  exact: number;
+  images: number;
+  documents: number;
+  versions: number;
+  files: number;
+  inGroups: number;
+  freeable: number;
+  removed: number;
+  freed: number;
+  held: number;
+  heldBytes: number;
+  heldExpired: number;
+  finishedAt: number;
+}
+
+export interface DupStatus {
+  phase: string;
+  running: boolean;
+  removing: boolean;
+  done: number;
+  total: number;
+  onlineOnlySkipped: number;
+  problem: string;
+  counts: DupCounts;
+  lastRemoval: { at: number; moved: number; freed: number } | null;
+}
+
+export interface DupFile {
+  path: string;
+  name: string;
+  folder: string;
+  size: number;
+  modified: number;
+  percent: number;
+  ticked: boolean;
+  keep: boolean;
+  why: string;
+  protected: boolean;
+  inDestination: boolean;
+  width: number;
+  height: number;
+  format: string;
+  dpi: number;
+  hasPhotoDate: boolean;
+  pages: number;
+  allPagesReadable: boolean;
+  textLayer: boolean;
+}
+
+export interface DupGroup {
+  id: string;
+  kind: 'EXACT' | 'IMAGE' | 'DOCUMENT' | 'VERSIONS';
+  reason: string;
+  keepReason: string;
+  freeable: number;
+  files: DupFile[];
+}
+
+export interface DupGroups {
+  groups: DupGroup[];
+  total: number;
+  page: number;
+  pages: number;
+}
+
+export interface DupSettings {
+  imageLimit: number;
+  textLimit: number;
+  exactOnly: boolean;
+  prefer: string[];
+  preferFolder: string | null;
+  minLimit: number;
+  maxLimit: number;
+  preferChoices: string[];
+}
+
+export interface DupRefusal {
+  path: string;
+  reason: string;
+}
+
+export interface DupSummary {
+  token: string;
+  files: number;
+  bytes: number;
+  destinations: { folder: string; files: number }[];
+  refused: DupRefusal[];
+  keptDays: number;
+}
+
+export interface Held {
+  id: string;
+  name: string;
+  from: string;
+  size: number;
+  heldAt: number;
+  reason: string;
+  expiresAt: number;
+}
+
+export interface HeldList {
+  files: Held[];
+  total: number;
+  page: number;
+  pages: number;
+}
+
+export interface SearchHit {
+  path: string;
+  name: string;
+  folder: string;
+  to: string | null;
+  members: string[];
+  head: string | null;
+  year: string | null;
+  type: string;
+}
+
+export interface SearchPage {
+  hits: SearchHit[];
+  total: number;
+  page: number;
+  pages: number;
+  indexed: number;
+  refreshing: boolean;
+  usable: boolean;
+}
+
+export interface SearchFacets {
+  members: { id: string; name: string }[];
+  heads: string[];
+  years: string[];
+  types: string[];
+}
+
+export interface SearchStatus {
+  indexed: number;
+  refreshing: boolean;
+  usable: boolean;
+}
+
+export interface PreviewData {
+  kind: 'image' | 'text' | 'none';
+  image: string | null;
+  width: number;
+  height: number;
+  pages: number;
+  text: string | null;
+  reason: string;
+}
+
+export interface DemoState {
+  on: boolean;
+  phase: string;
+  problem: string;
+}
