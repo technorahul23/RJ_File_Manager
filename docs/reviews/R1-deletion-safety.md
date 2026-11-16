@@ -7,8 +7,9 @@ Tests: `core/src/test/kotlin/familyvault/core/DeletionSafetyReviewTest.kt`. Each
 test named `R1-Fn`. On `80ec411`, run on Windows 11 with Java 21: 13 tests, 5 failed (the 5
 findings), 8 passed.
 
-**Status: all five fixed** in branch `fix/r1-deletion-safety` (see CHANGELOG). The `R1-Fn`
-tests now pass, with two more added for the fixes (15 in all). The fix ideas below are what was done,
+**Status: all seven fixed** in branch `fix/r1-deletion-safety` (see CHANGELOG). The `R1-Fn`
+tests now pass, with two more added for the fixes (15 in all). R1-F6 and R1-F7 were found by
+the GitHub build, not on the development PC (see below). The fix ideas below are what was done,
 except for R1-F2: the file is not hashed again right after the move, because the 30-day check
 already keeps any held file that changed (one hash per file instead of two).
 
@@ -77,12 +78,36 @@ already keeps any held file that changed (one hash per file instead of two).
 - Fix idea: write a RESTORING state before the move, and settle it in `recover` (held file gone
   and the original there with the SHA-256 → RESTORED; else HELD).
 
+### R1-F6 (high): in sorting, a protected folder picked through a link did not protect its files
+
+- Found by the GitHub build. Two Java builds disagree: on the development PC (Android Studio's
+  Java 21) a "canonical path" resolves a junction, so the review's test passed and this looked
+  safe. On the GitHub build's Java 21 it does not, and the installer ships a standard Java.
+- Where: `SortSettings.isProtected` compared canonical paths only.
+- What happens: the owner picks a protected folder through a link (a junction, a redirected
+  folder) and the same files are scanned by their real place. They are not seen as protected,
+  and Move mode moves them to the Holding area. Breaks point 2 and rule 3.
+- Test: `R1-F6 move mode never moves a file whose protected folder was picked through a link`.
+- Fix: also compare real places on the disk (`toRealPath`), as `DuplicateService.isProtected`
+  already did.
+
+### R1-F7 (low): "the copy that stays" could be the held file itself, seen through a link
+
+- Found by the GitHub build, same cause as R1-F6.
+- Where: `HoldingArea.expire` (and the duplicate finder's "not the same file by another name"
+  check in `moveOne`) compared canonical paths.
+- What happens: no path in the app makes such a note today (the test writes one by hand), so
+  this is a weak spot, not a live bug.
+- Test: `R1-F7 a held file whose kept copy is itself seen through a link is never recycled`.
+- Fix: ask the file system (`Files.isSameFile`). A hard-linked pair now also counts as one
+  file, so neither is removed: safe.
+
 ## What held up (checked, with passing tests or existing ones)
 
 | Point | Sorting, Move mode | Duplicate removal | Holding expiry | Undo / restore |
 |---|---|---|---|---|
 | 1. Only after an owner action | Apply only (POST, session token) | Summary token, 15 min, once | See question A | Undo / Put back buttons |
-| 2. Never last copy / protected / Versions | Copy verified first; protected kept (R1-G2, R1-G3) | `blockOf` + `moveOne`; Versions refused | Twin must exist with same SHA-256 (R1-G1); see R1-F2 | Copy removed only when original is back unchanged |
+| 2. Never last copy / protected / Versions | Copy verified first; protected kept (R1-G3); see R1-F6 | `blockOf` + `moveOne`; Versions refused | Twin must exist with same SHA-256; see R1-F2, R1-F7 | Copy removed only when original is back unchanged |
 | 3. Kept copy re-checked just before | `verifySaved` right before the move | Keeper re-read, not the same file by another name | Twin re-hashed | Original re-hashed |
 | 4. Journal first | Yes (`put`) | Yes (journal + `put`) | Yes (RECYCLING) | No for restore: R1-F5 |
 | 5. Never a permanent delete | Yes | Yes | Recycle Bin only, fixed drives only | Yes |
