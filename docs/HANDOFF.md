@@ -4,9 +4,8 @@ Notes from one working session to the next. Newest first. Read `CLAUDE.md` first
 
 ## Prompt 5 (duplicate finder): built and tested, handed over 16 Nov 2026
 
-**To continue:** open a new session in this folder, add `..\family-vault` to it, and say
-"Read docs/HANDOFF.md and finish Prompt 5 on the current branch". Do the three steps under
-"Still open" in order. Review R1 (a fresh session, deletion safety) comes after step 1.
+**To continue:** the owner opens a **fresh session for review R1** (deletion safety,
+`WEB_APP_BLUEPRINT.md`) before this is merged. Then Prompt 6. See "Still open".
 
 ### Where it stands
 
@@ -14,19 +13,9 @@ Notes from one working session to the next. Newest first. Read `CLAUDE.md` first
   pushed, no pull request. `sorting/prompt-4` is not on GitHub either (checked with
   `git ls-remote`: only `main` and the branches of pull requests 1, 2 and 3 are there).
   Merge order for the owner: 1, 2, 3, 4, then this one.
-- The owner asked for a handoff while the checks were running. What was run, on this PC
-  (Windows 11, Android Studio's Java 21, Gradle offline):
-  - One full `gradlew build proveOffline --offline`: **passed** (every test of `core`,
-    `server` and `app`; offline proof parts a1, a2, b and c). It ran on the code as it was
-    before the four small changes in the next point.
-  - Written after that build had compiled: in `DuplicateService.kt` (a) the walk starts from
-    each chosen folder's real place on the disk (`toRealPath`), (b) a protected folder is
-    also recognised by its real place (`isProtected`), (c) a Word, sheet or text file over
-    64 MB is not opened for its text, (d) a group keeps its fingerprints (`Cluster.photo`,
-    `Cluster.text`); one new test (a protected folder chosen through a link); the tests and
-    `DuplicateChecks` make their temporary folder a real path. On this final code the 19
-    duplicate tests were run and **pass**. The full build and the offline proof were **not
-    run again** on it.
+- Checked on this PC (Windows 11, Android Studio's Java 21, Gradle offline), on the final
+  code: `gradlew build proveOffline --offline` **passes**. 117 tests in `core`, 11 in
+  `server`, 9 in `app` (3 of them the offline proof); offline proof parts a1, a2, b and c.
 - 19 new tests: `DuplicateServiceTest` (14), `DuplicateChecksTest` (3), `DuplicateApiTest` (2).
 - The real Windows Recycle Bin was tried once by hand with one made-up file
   (`FV_REAL_RECYCLE_BIN=1`, see `DuplicateChecksTest`): the guard said yes and the file went
@@ -83,9 +72,7 @@ Server: `DuplicateRoutes.kt` (all under `/api/duplicates/`), `DuplicateDto.kt`.
 
 ### Still open
 
-1. **First:** run `./gradlew build proveOffline --offline` once more on the final code (Java
-   as under "Building on this PC" below). It is expected to pass; see "Where it stands".
-   Then tell the owner to open a fresh session for review R1.
+1. Done: the full build and the offline proof pass on the final code.
 2. Review R1 in a fresh session (the owner starts it). Fixes go in a separate pull request.
 3. Push and open the pull request only when the owner says so (`sorting/prompt-4` must be
    pushed first; this branch is cut from it); then wait for the GitHub build.
