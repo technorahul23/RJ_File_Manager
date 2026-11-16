@@ -122,6 +122,10 @@ class SortService(
         if (record.type == DocType.ZIP) return
         val key = "${record.size}:${record.modified}"
         val whole = text ?: texts.get(record.path, key)
+        if (record.type == DocType.PHOTO && settings.template == Templates.PHOTOS) {
+            photoResult(record)?.let { store(it) }
+            return
+        }
         if (record.type == DocType.PHOTO) {
             // Spec section 3: a picture with fewer than 15 words is a photo, not a document.
             if (whole == null || Ocr.wordCount(whole) < PHOTO_WORDS) return
@@ -169,6 +173,76 @@ class SortService(
             if (!next.toJson().similar(r.toJson()) && store(next)) changed++
         }
         return changed
+    }
+
+    // ---------------------------------------------------------------- photos (the "Photos & media" template)
+
+    /**
+     * With the "Photos & media" template a picture is sorted by what the file itself says
+     * (docs/SPEC.md section 4, decided 16 Nov 2026): a screenshot by its name, a WhatsApp
+     * picture by its name or folder, a picture with 15 words or more as a scan, every other one
+     * by the date inside the photo (else the file's date). No member is needed, here only: a
+     * photo has no text to match. The file keeps its own name. Null when the template's photo
+     * heads are gone.
+     */
+    private fun photoResult(record: ReadRecord): Classifier.Result? {
+        val file = File(record.path)
+        val kind = when {
+            SCREENSHOT.containsMatchIn(file.name) -> PhotoKind.SCREENSHOT
+            WHATSAPP.containsMatchIn(file.name) || file.parentFile?.path?.contains("WhatsApp", ignoreCase = true) == true -> PhotoKind.WHATSAPP
+            record.tally.words >= PHOTO_WORDS -> PhotoKind.SCAN
+            else -> PhotoKind.PHOTO
+        }
+        val catalog = lists.catalog()
+        val category = catalog.byLabel("${Categories.HOME}/${kind.head}") ?: catalog.byLabel("${Categories.HOME}/${PhotoKind.PHOTO.head}") ?: return null
+        val date = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+            .format(java.util.Date(record.tally.takenAt.takeIf { it > 0 } ?: record.modified))
+        return Classifier.Result(
+            record.path, "${record.size}:${record.modified}", Classifier.Settled.RULES, emptyList(), "", Categories.label(category), null, null, date, null,
+            0, emptyList(), emptyList(), photoFolder(category, kind, date), SaveJob.safeName(file.name), ownerNamed = true, rule = "PHOTO:${kind.name}"
+        )
+    }
+
+    private enum class PhotoKind(val head: String) { PHOTO("Photos"), SCREENSHOT("Screenshots"), WHATSAPP("WhatsApp images"), SCAN("Scans") }
+
+    /** `Photos/2025/03` for photos by date; `Screenshots/2025` and the like for the others. */
+    private fun photoFolder(category: Categories.Category, kind: PhotoKind, date: String): String =
+        if (kind == PhotoKind.PHOTO) "${category.path}/${date.substring(0, 4)}/${date.substring(5, 7)}" else "${category.path}/${date.substring(0, 4)}"
+
+    /** Pictures read before the photo template was chosen, or not sorted yet. */
+    private fun sortPhotos() {
+        if (settings.template != Templates.PHOTOS) return
+        for (record in readRecords().values) {
+            if (record.type != DocType.PHOTO || record.status != ReadStatus.READ) continue
+            val existing = latestResults()[record.path]
+            if (existing != null && existing.key == "${record.size}:${record.modified}" && existing.filed) continue
+            photoResult(record)?.let { store(it) }
+        }
+    }
+
+    /**
+     * After a head is renamed, the copied code works a photo's folder out as it would a
+     * document's. This puts each photo back into its own kind of folder under the new name,
+     * and moves the copies that are already saved.
+     */
+    private fun fixPhotoFolders() {
+        val catalog = lists.catalog()
+        var changed = false
+        for (r in latestResults().values.toList()) {
+            if (!r.rule.startsWith("PHOTO:") || r.date == null) continue
+            val kind = runCatching { PhotoKind.valueOf(r.rule.removePrefix("PHOTO:")) }.getOrNull() ?: continue
+            val category = catalog.byLabel(r.category) ?: continue
+            if (category.other) continue
+            val folder = photoFolder(category, kind, r.date)
+            val name = SaveJob.safeName(File(r.path).name)
+            if (r.folder == folder && r.fileName == name) continue
+            val fixed = Classifier.Result(
+                r.path, r.key, r.settled, r.memberIds, r.memberBy, r.category, r.issuer, r.issuerShort, r.date, r.amount, r.score,
+                r.positives, r.negatives, folder, name, ownerNamed = true, rule = r.rule
+            )
+            if (store(fixed)) changed = true
+        }
+        if (changed) job.tidy()
     }
 
     // ---------------------------------------------------------------- the plan
@@ -275,8 +349,9 @@ class SortService(
         // The classifier answers "to check" only for a document with no text at all.
         r.settled == Classifier.Settled.CHECK && r.memberIds.isEmpty() && r.category == null -> "NO_TEXT"
         Classifier.BLANK_FORM in r.negatives -> "BLANK_FORM"
-        r.memberIds.isEmpty() && r.negatives.isNotEmpty() -> "ADVERT"
-        r.memberIds.isEmpty() -> "NO_MEMBER"
+        r.memberIds.isEmpty() && r.negatives.isEmpty() -> "NO_MEMBER"
+        // "Apply now", "T&C apply", "specimen" and the like: an advert or general information.
+        r.negatives.isNotEmpty() -> "ADVERT"
         r.category == null || r.folder == null -> "NO_HEAD"
         else -> "NOT_SURE"
     }
@@ -608,6 +683,7 @@ class SortService(
         if (!settings.setTemplate(id)) return TemplateChange.NOT_SAVED
         invalidate()
         reclassify()
+        sortPhotos()
         return TemplateChange.OK
     }
 
@@ -617,9 +693,9 @@ class SortService(
      * Returns its label, or null when the name is empty or already used.
      */
     fun addHead(name: String, shared: Boolean): String? = changes.addCategory(name, shared, false).second
-    fun renameHead(label: String, name: String): Boolean = changes.renameCategory(label, name).ok
+    fun renameHead(label: String, name: String): Boolean = changes.renameCategory(label, name).ok.also { fixPhotoFolders() }
     /** The head's files go to [to] first (another head or `Other/Unsorted`); nothing is deleted. */
-    fun removeHead(label: String, to: String): Boolean = changes.removeCategory(label, to).ok
+    fun removeHead(label: String, to: String): Boolean = changes.removeCategory(label, to).ok.also { fixPhotoFolders() }
 
     fun addMember(name: String, spellings: List<String>): Boolean = changes.addMember(name, spellings).ok
     fun renameMember(id: String, name: String): Boolean = changes.renameMember(id, name).ok
@@ -746,6 +822,7 @@ class SortService(
             classifyAndStore(path, key, text, keep)
         }
         reclassify()
+        sortPhotos()
     }
 
     override fun close() {
@@ -757,6 +834,8 @@ class SortService(
     companion object {
         const val JOURNAL_ALIAS = "fv_sort_journal"
         private const val PHOTO_WORDS = 15
+        private val SCREENSHOT = Regex("(?i)^screen[ _-]?shot")
+        private val WHATSAPP = Regex("(?i)^(IMG|VID)-\\d{8}-WA\\d+")
         private const val STEP = 20
         private const val WAIT_MS = 300L
 
