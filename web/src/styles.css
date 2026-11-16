@@ -405,8 +405,9 @@ progress {
   align-items: start;
 }
 .plan-main .badge {
-  display: inline-block;
-  margin-top: 4px;
+  display: block;
+  width: fit-content;
+  margin-top: 6px;
 }
 @media (max-width: 900px) {
   .plan-main {

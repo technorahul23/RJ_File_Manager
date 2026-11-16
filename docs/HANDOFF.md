@@ -2,131 +2,116 @@
 
 Notes from one working session to the next. Newest first. Read `CLAUDE.md` first; it wins.
 
-## Prompt 4 (sorting into folders): half built, handed over, 16 Nov 2026
+## Prompt 4 (sorting into folders): built and tested on this PC, 16 Nov 2026
 
 **To continue:** open a new session in this folder, add `..\family-vault` to it, and say
-"Read docs/HANDOFF.md and finish Prompt 4 on the current branch".
+"Read docs/HANDOFF.md and carry on with Prompt 5". First look at `gh pr list` and at
+"Still open" below.
 
 ### Where it stands
 
-- Branch `sorting/prompt-4`, cut from `reader/prompt-3`. **Not pushed. No pull request yet.**
-- Pull requests 1, 2 and 3 were still open. Merge order for the owner: 1, 2, 3, then this one.
-  Open this PR against `reader/prompt-3`; point it at `main` once the others are merged.
-- `gradlew :core:compileKotlin :core:compileTestKotlin` passes on this PC.
-- **Nothing new has been run.** No new test exists yet. The old tests have not been run since
-  the edits to the copied files (see "Edits to copied files"). Do that first.
+- Branch `sorting/prompt-4`, cut from `reader/prompt-3`. The pull request is opened against
+  `reader/prompt-3`; point it at `main` once pull requests 1, 2 and 3 are merged. Merge order
+  for the owner: 1, 2, 3, then this one.
+- Checked on this PC (Windows 11, Android Studio's Java 21, Gradle offline):
+  - `gradlew build proveOffline`: passes. 100 tests in `core` (19 new in `SortServiceTest`),
+    9 in `server` (2 new in `SortApiTest`), 9 in `app`; offline proof parts a, b and c.
+  - The screens, by hand in a browser against a made-up folder of 8 files (a stand-in for the
+    folder window): choose the folder set, select both folders, add a person, "Find and sort
+    my files", the plan in Review, Apply, Undo last run, "File it" with "Always file …", the
+    rule then listed in Settings. No error in the browser's console.
+  - **Not run on this code:** `:app:packageAppImage` and the packaged `--self-test`. One full
+    build on a freshly unpacked Temurin JDK failed before it got there: the offline proof's
+    test timed out after 3 minutes waiting for Diagnostics (`NoOutboundConnectionTest`, a
+    `SocketTimeoutException`; no outside connection was found). The same test takes 60 seconds
+    on Android Studio's Java and passed there before and after. If the GitHub build shows the
+    same timeout, Diagnostics is too slow on that machine (the reader's lines are the slow
+    part, about 20 seconds here): raise the wait in `LoopbackHttp`, or make those lines lighter.
+- **Not checked:** the GitHub build (windows-latest) and its installer; the real folder
+  window (`FolderDialog`, a Swing window: it cannot be clicked from a test); Move mode on the
+  screen (tested in `core` only); the Settings forms for renaming and removing a folder or a
+  person, numbers, senders and rules (their routes and the engine are tested; the forms were
+  only looked at, except "Add person"); real-life files; thousands of files; a second drive
+  or a network drive for the Holding area.
 
-### Built so far (core only)
+### What was built
 
-All in `core/src/main/kotlin/familyvault/core/`. New on the PC, not copied.
+Core (`core/src/main/kotlin/familyvault/core/`), new on the PC:
 
 | File | What it is |
 |---|---|
-| `Sorting.kt` | `SortService`: the whole of sorting. Find → read → classify; `plan()`; `apply()`; `undoLast()`; `correct()` (learning); the Settings changes; `reclassify()`. |
+| `Sorting.kt` | `SortService`: find → read → classify; `plan()`; `apply()` (Copy or Move); `undoLast()`; `correct()` (learning); every Settings change; `reclassify()`; photo sorting. |
 | `SortSettings.kt` | Folders to scan, protected folders, destination, Copy or Move, template. Sealed. All empty until the owner selects. |
 | `Templates.kt` | Family (India), Work / Office, Photos & media, Custom. |
 | `Holding.kt` | `HoldingArea`: `<drive>:\FamilyVault Holding\`. Index written and flushed before each move. `put`, `restore`, `recover`. Never deletes. |
 | `DocTexts.kt` | First 40,000 characters of each document, sealed, one small file each, so files can be sorted again without reading them again. |
-| `SortSamples.kt` | Made-up documents: one per default head with a rule (31), two for heads without a rule, a joint statement, four that must not be filed. |
-| `SortChecks.kt` | Seven Diagnostics lines. **Not wired into `ServerContext.selfTests()` yet, and no labels in `strings.ts` yet.** |
+| `SortSamples.kt`, `SortChecks.kt` | Made-up documents (one per default head with a rule, and the cases that must not be filed); the 7 Diagnostics lines. |
 
-`FolderScanner` now also lists Word, slides, text, web pages, mail and zip (own commit).
+Server: `SortRoutes.kt` (every route under `/api/sort/`), `SortDto.kt`. `ServerContext` has
+`sorting`, `pickFolder` and `makeSorting` (tests pass a service with its own Holding folder).
+App: `FolderDialog.kt` (Swing folder window, on top; none when headless).
+Web: `api.ts`, `Folders.tsx`, `HomePage`, `ReviewPage`, `SortSettingsPages.tsx` (folders,
+folder tree, people, senders and rules). All words are in `strings.ts`.
+Tests: `SortServiceTest` (19), `SortApiTest` (2).
 
-### Decisions taken (say them in the PR)
+### Decisions taken
 
-1. **Apply is built on the copied `SaveJob`** (copy → verify SHA-256 → record), not written
-   anew. `VaultChanges` then moves saved copies when a head or member is renamed or removed.
+1. **Apply is the copied `SaveJob`** (copy → SHA-256 of the copy read back → record).
+   `VaultChanges` moves saved copies when a head or member is renamed or removed.
 2. **No encrypted heads (owner, 16 Nov 2026: "I don't need encryption").** Every sorted copy
-   is a normal file. `SortService` has no "Encrypted" switch: do not put one in the routes or
-   on the screens. The app's own small data files stay sealed (members' numbers, rules, folder
-   choices, kept text); that needs nothing from the owner. `docs/SPEC.md` sections 4, 9 and 13
-   and Prompt 9 in `WEB_APP_BLUEPRINT.md` are changed to match.
-3. **Undo never deletes.** Originals come back from the Holding area. The run's copies go into
-   the Holding area (reason "undo"). A copy is taken out only when its original is back with
-   the same SHA-256 and the copy is unchanged; otherwise it stays.
+   is a normal file. No "Encrypted" switch in the routes or on the screens: do not add one.
+   The app's own small data files stay sealed. `docs/SPEC.md` sections 4, 9 and 13 and
+   Prompt 9 in `WEB_APP_BLUEPRINT.md` say the same.
+3. **Undo never deletes.** Originals come back from the Holding area. The run's copies go
+   into the Holding area (reason "undo"). A copy is taken out only when its original is back
+   with the same SHA-256 and the copy is unchanged; otherwise it stays. Folders the run made
+   are removed only when empty.
 4. **Move mode:** the original goes to the Holding area only after the copy is read from the
    disk again and the original is still the file that was copied. A file in a protected
    folder is copied only.
-5. **"Rule that matched"** is a new field `Classifier.Result.rule` ("KIND:text").
-   Confidence is High / Medium / Low, not a made-up percent.
+5. **"Rule that matched"** is `Classifier.Result.rule` ("KIND:text"). Confidence is Sure /
+   Fairly sure / Not sure / Your choice, not a made-up percent.
 6. **"Always file <sender> under <head>":** a sender on the issuers list gets that head as its
    usual one; any other sender is known by its name, which must be in the document's text.
-7. **Templates:** the level above the heads is always the owner's own list (members, or
+7. **Templates:** the level above the heads is always the owner's own list (people, or
    clients and projects). The shared folder is called "Home (shared)" in every template (the
    name is fixed in the copied code). A template can be changed only while nothing is filed.
-   **Photos & media: the owner left the decision to the builder (16 Nov 2026). Decided: build
-   automatic photo sorting in this prompt**, as written in `docs/SPEC.md` section 4. Not built
-   yet: see step 3 below.
-8. **Photos with fewer than 15 words and zip files are not in the plan** (counted only).
-9. Three new default rules for heads that had none (Property & Vehicle, Home appliances,
-   Electronics). "Identity/Other ID" and "Contacts/Visiting cards" still have none.
+8. **Photos & media (the owner left it to the builder):** pictures are sorted by name and
+   date with no member needed, in that template only (`SortService.photoResult`). The four
+   photo heads are found by name: after a rename, photos already planned follow the new
+   name, but new photos of that kind go to Photos by date.
+9. **Photos with fewer than 15 words and zip files are not in the plan** in the other
+   templates (counted as "not documents").
+10. Three new default rules (Property & Vehicle, Home appliances, Electronics).
+    "Identity/Other ID" and "Contacts/Visiting cards" have none: filed by hand in Review.
+11. **No folder ever comes from the page.** `/api/sort/pick` takes only the kind; a request
+    that also sends a path is answered 400.
 
-### Edits to copied files (headers updated)
+### Still open
 
-- `Classifier.kt`: `Result.rule`; `findCategory` remembers the strongest rule.
-- `VaultFiles.kt`: `SaveJob.step(…, only = …)` (the trailing block is still `isStopped`);
-  `SavedFiles.State.UNDONE`; failed copies count only since the last undo or retry;
-  `noMedia` writes nothing on the PC.
-- `VaultLists.kt`: `replaceAll` (templates). `Categories.kt`: the three rules above.
+1. Wait for the GitHub build of this pull request. If it fails there but passes here, look
+   first at the 7 `sort…` Diagnostics lines in the packaged `--self-test` (they need Windows
+   key protection, which the build machine has).
+2. Tell the owner "OK to merge" (after 1, 2 and 3), and to open a fresh session to review
+   this pull request first, because it moves files (rule 3, review R1 covers it too).
+3. Say the installer size in the pull request once the GitHub build has made one.
 
-### Still to do, in this order
+### Known gaps (told to the owner)
 
-1. Run the old tests: `./gradlew :core:test`. Fix what the edits broke.
-2. New JUnit tests in `core` (the prompt's list): each sample in `SortSamples.FILED` planned
-   for its head; `BY_HAND` filed by `correct()`; `JOINT` stored once with two members;
-   `NOT_FILED` never ready and never copied; nothing ready with no members set up; Apply
-   copies and SHA-256 matches; Undo leaves the destination empty and originals untouched;
-   Move then Undo; `_2` on a clash; no member number in any file name; learning (correct one
-   bill with "remember", the next one is filed by rules); removing a head and a member moves
-   files and deletes none; one test through the real reading job with PDF and text files
-   (`service.findReadSort()`, reader `DocumentReader(Ocr(NoOcr))` as in `ReadJobTest`).
-   For tests build `SortService` as `SortChecks.run()` does (own key folder, own Holding folder).
-3. Photo sorting for the "Photos & media" template (decision 7). Only when
-   `settings.template == Templates.PHOTOS`, in `SortService.onRead` for `DocType.PHOTO`:
-   name starts with "Screenshot" → `Screenshots`; name like `IMG-YYYYMMDD-WA…` →
-   `WhatsApp images`; 15 words or more → `Scans`; else `Photos/<Year>/<Month>` from the EXIF
-   date (`Pictures.kt` has it; check what `ReadTally` keeps), else the file's modified date.
-   The file keeps its own name. No member is needed here, and only here. Store it as a
-   `Classifier.Result` with `settled = RULES`, `memberIds` empty, `folder` and `fileName` set
-   by hand, `rule = "PHOTO:<kind>"`, so plan, Apply and Undo work unchanged. Mind two things:
-   `VaultChanges.refile` works the folder out again from the category, so keep photo results
-   out of it (or give them their own path); and the tests "nothing filed without a member"
-   must run with the Family template. Videos are not scanned or read yet: leave them.
-4. Server: `ServerContext` gets one `SortService.forApp(...)` and a folder picker hook
-   (`() -> File?`). Routes under `/api/sort/`: setup, pick (kind: scan, protected,
-   destination), folder remove, mode, template, lists, head add/rename/remove,
-   member add/rename/spellings/number add/number remove/remove, issuer save/remove, rule
-   save/remove, start, stop, status (counts only), plan (rows, 50 a page), apply, undo,
-   correct. Add `SortChecks.all()` to `selfTests()`. A server test with a stub picker.
-   **No path ever comes from the browser:** "Select folder" opens a dialog on the PC.
-5. App: the folder dialog (Swing `JFileChooser`, folders only, on top) passed to the server.
-   None when headless (tests, `--self-test`).
-6. Web (plain; Prompt 7 polishes): Home (folders, "Find and sort my files", progress),
-   Review (ready / check these / done, change a file, Apply, Undo last run, the four counts),
-   Settings (folders and mode, template and heads, members, issuers and rules). The owner
-   asked plainly for **"Add a head"** (16 Nov 2026): any number of heads, under each member
-   or shared, with a place right there to add a rule for the new head. The Undo button needs
-   plain words under it (the owner found the idea unclear): "Your files go back to where they
-   were. The copies made by the last run are taken out and kept for 30 days." All words in
-   `strings.ts`, including the seven `check_sort…` labels.
-7. `./gradlew build proveOffline`, then `:app:packageAppImage` and `--self-test`.
-8. `CHANGELOG.md`, `docs/SPEC.md` ("As built (Prompt 4)"), `docs/REUSE_MAP.md` port status,
-   this file. Push, open the PR, wait for the build, then "OK to merge".
-9. Tell the owner to open a fresh session to review the PR (it moves files: rule 3).
-
-### Known gaps to tell the owner
-
-- Password PDFs are listed under "Check these"; typing a password has no screen yet. Ask the
-  owner then: is the sorted copy the file as it is (still locked) or an unlocked copy? The
-  copied `SaveJob` saves the unlocked copy and always encrypts it, which the owner does not
-  want.
+- Password PDFs wait under "Check these"; typing a password has no screen yet. Ask the owner
+  then: is the sorted copy the file as it is (still locked) or an unlocked copy? The copied
+  `SaveJob` saves the unlocked copy and always encrypts it, which the owner does not want.
 - A document read in parts across a restart has no text kept: it is listed to check.
 - Learning a member's number from a correction (the phone had it) is not built.
-- The Holding area does not empty into the Recycle Bin yet (Prompt 5).
-- After a rule change every waiting file is tried again at once; with thousands of files
-  this may take some seconds.
-- `Other\Former members` is not offered when removing a member (another member or
-  Other/Unsorted only).
+- The Holding area does not empty into the Recycle Bin yet (Prompt 5). Prompt 5 should reuse
+  `HoldingArea` and add the 30-day emptying and a Holding page.
+- After a rule change every waiting file is tried again at once, on the request. With
+  thousands of files this may take some seconds. Not measured.
+- Speed of Apply: about 0.2 seconds a file on this PC (each record is flushed to the disk).
+  Not measured on thousands of files.
+- `Other\Former members` is not offered when removing a person.
+- Videos are not found or sorted. The screens are plain (Prompt 7).
+- Hindi labels: none yet (strings file only, as planned).
 
 ### Building on this PC (changed 16 Nov 2026)
 
@@ -135,7 +120,7 @@ that temporary folder overnight, so `env.sh` there no longer works. What works n
 
 - Compiling and tests: Android Studio's Java 21, with Gradle offline. In Git Bash:
   `export JAVA_HOME="/c/Program Files/Android/Android Studio/jbr"`, add its `bin` to `PATH`,
-  then `./gradlew :core:test --offline`. Do not set `JAVA_TOOL_OPTIONS` with it.
+  then `./gradlew build proveOffline --offline`. Do not set `JAVA_TOOL_OPTIONS` with it.
 - The installer (`packageAppImage`, `jpackage`) needs a full JDK 21 again. The downloads may
   still be in that old folder (`jdk-dl\jdk21.zip`, `wix-dl\wix314-binaries.zip`); unpack
   them somewhere that is not a temporary folder, or ask the owner to install Temurin JDK 21.
@@ -149,6 +134,10 @@ that temporary folder overnight, so `env.sh` there no longer works. What works n
 - `KeyRing.forApp(context)` keeps its DPAPI keys in the default app data folder, whatever
   `context` says. `SortService.forApp` passes the key folder itself, so `--self-test` stays in
   its temporary folder.
+- The real `SortService.forApp` puts the Holding area at the drive's root. Tests and anything
+  tried by hand must pass `holdingRootFor`, or a `C:\FamilyVault Holding` folder appears.
+- The screens may not use inline styles: the Content Security Policy allows `'self'` only.
+  Progress bars are the `<progress>` element.
 - In this tool's Git Bash a heredoc with an apostrophe fails. Write scripts to a file.
 
 ## Prompt 3 (universal reader): built and tested on this PC, 15 Nov 2026

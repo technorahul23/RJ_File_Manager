@@ -48,15 +48,17 @@ object SortChecks {
             SortSamples.addMembers(service)
             check(service.settings.addScanFolder(docs) == null && service.settings.setDestination(destination) == null) { "folders not saved" }
 
+            // One document for each top-level head, to keep Diagnostics quick; the tests sort them all.
+            val filed = SortSamples.FILED.filter { it.name in QUICK }
             val files = linkedMapOf<SortSamples.Sample, File>()
-            for (s in SortSamples.FILED + SortSamples.NOT_FILED + SortSamples.JOINT) {
+            for (s in filed + SortSamples.NOT_FILED + SortSamples.JOINT) {
                 val f = s.write(docs)
                 files[s] = f
                 service.sortText(f, s.text)
             }
             val shas = files.values.associate { it.path to sha256Of(it) }
             val ready = service.plan().filter { it.state == SortService.RowState.READY }.associateBy { it.path }
-            val rightHead = SortSamples.FILED.count { ready[files.getValue(it).path]?.result?.category == it.head }
+            val rightHead = filed.count { ready[files.getValue(it).path]?.result?.category == it.head }
             val wrongly = SortSamples.NOT_FILED.count { files.getValue(it).path in ready }
             val noMember = ready.values.count { it.result?.memberIds.isNullOrEmpty() }
 
@@ -78,13 +80,15 @@ object SortChecks {
             service.undoLast()
             val back = if (copies().isEmpty()) ready.keys.count { File(it).isFile && sha256Of(File(it)) == shas[it] } else 0
 
-            return Run(rightHead, SortSamples.FILED.size, SortSamples.NOT_FILED.size, wrongly, noMember, verified, ready.size, left, originals, moved, back)
+            return Run(rightHead, filed.size, SortSamples.NOT_FILED.size, wrongly, noMember, verified, ready.size, left, originals, moved, back)
         } finally {
             service.close()
             KeyRing.forget(ringFile)
             root.deleteRecursively()
         }
     }
+
+    private val QUICK = setOf("lab", "bank", "demat", "itr", "health", "aadhaar", "card", "school", "power", "vehicle", "washer")
 
     /** The sorting lines of Diagnostics. The samples are sorted once for all of them, when the first line runs. */
     fun all(): List<SelfTest> {

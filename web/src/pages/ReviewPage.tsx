@@ -203,9 +203,11 @@ export function ReviewPage() {
             <progress value={s.applyDone} max={s.applyTotal} aria-label={t('applyTitle')} />
           </>
         )}
-        {applied && !s?.applying && !applied.refused && (applied.copied > 0 || applied.failed > 0) && (
+        {/* Shown until that run is undone. */}
+        {applied && s?.lastRun && !s.applying && !applied.refused && (applied.copied > 0 || applied.failed > 0) && (
           <p role="status">
-            {t('applyResult', { copied: applied.copied, moved: applied.moved, failed: applied.failed })}
+            {t('applyResult', { copied: applied.copied, failed: applied.failed })}
+            {applied.moved > 0 && ` ${t('applyMoved', { n: applied.moved })}`}
             {applied.keptInPlace > 0 && ` ${t('applyKept', { n: applied.keptInPlace })}`}
           </p>
         )}
