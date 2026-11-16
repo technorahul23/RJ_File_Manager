@@ -46,4 +46,8 @@ tasks.processResources {
     from(writeVersion)
 }
 
-tasks.test { useJUnitPlatform() }
+tasks.test {
+    useJUnitPlatform()
+    // A failed test shows its message and line in the GitHub build log (test data is made up).
+    testLogging { events("failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
+}
