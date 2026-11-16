@@ -46,6 +46,11 @@ dependencies {
     implementation(libs.imageio.webp)
     implementation(libs.metadata.extractor)
 
+    // --- The duplicate finder (Prompt 5) ---
+    // SQLite for the fingerprint cache (a file's hashes by path + size + modified time). The
+    // cache holds no path and no text: the path is stored as a keyed hash (PrintCache).
+    implementation(libs.sqlite.jdbc)
+
     testImplementation(kotlin("test"))
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)

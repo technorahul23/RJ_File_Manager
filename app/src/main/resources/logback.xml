@@ -26,6 +26,8 @@
   <logger name="com.twelvemonkeys" level="OFF"/>
   <logger name="com.drew" level="OFF"/>
   <logger name="org.jboss" level="OFF"/>
+  <!-- The duplicate finder's cache library: a line from it could name the cache file's folder. -->
+  <logger name="org.sqlite" level="OFF"/>
   <root level="INFO">
     <appender-ref ref="FILE"/>
   </root>

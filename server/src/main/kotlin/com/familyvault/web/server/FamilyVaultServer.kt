@@ -89,7 +89,9 @@ class ServerContext(
         // The reader: made-up files of every type are read, with real text recognition.
     ) + familyvault.core.ReadChecks.all(paths.root.resolve("tessdata").toFile()) +
         // Sorting: made-up documents are planned, applied and undone in a temporary folder.
-        familyvault.core.SortChecks.all()
+        familyvault.core.SortChecks.all() +
+        // Duplicates: made-up pictures and papers are found, ranked, removed and put back.
+        familyvault.core.DuplicateChecks.all()
 
     companion object {
         fun appVersion(): String {
@@ -194,6 +196,7 @@ fun Application.familyVaultModule(ctx: ServerContext) {
             )
         }
         SortApi(ctx).install(this)
+        DuplicateApi(ctx).install(this)
         get("/api/{...}") {
             call.respond(HttpStatusCode.NotFound, ErrorDto("notFound"))
         }

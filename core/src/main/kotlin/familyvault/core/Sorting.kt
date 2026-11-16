@@ -56,6 +56,18 @@ class SortService(
     val board = JobBoard(File(dataDir, "jobs/board.json"))
     val classifier = Classifier(members, ownerRules, lists)
 
+    private val duplicatesLazy = lazy {
+        DuplicateService(
+            dataDir, ::box, settings, holding, holdingRootFor, board,
+            reads = { readRecords() },
+            textOf = { file, type -> DuplicateService.readText(readerLazy.value, file, type) },
+            busy = { if (isApplying) RUNNING else null }
+        )
+    }
+
+    /** The duplicate finder (Prompt 5). It shares this service's folders and Holding area. */
+    val duplicates: DuplicateService get() = duplicatesLazy.value
+
     private val readDir = File(dataDir, "jobs/reading")
     private val readerLazy = lazy(makeReader)
     private val readJobLazy = lazy { ReadJob(readDir, readerLazy.value, board, onFinished = ::onRead) }
@@ -526,7 +538,10 @@ class SortService(
         if (settings.isProtected(original)) return false
         val r = job.saved.latest().first[record.id]?.takeIf { it.state == SavedFiles.State.SAVED } ?: return false
         if (!job.verifySaved(r) || ReadRecord.keyOf(original) != r.key) return false
-        val entry = holding.put(original, "sorted", runId, expectedSha = r.originalSha) ?: return false
+        // The sorted copy is noted as the twin: the original leaves the Holding area for the
+        // Recycle Bin only while that copy is still there and unchanged.
+        val twin = File(r.saved).takeIf { !r.encrypted }
+        val entry = holding.put(original, "sorted", runId, expectedSha = r.originalSha, twin = twin, twinSha = r.sha256.takeIf { twin != null }) ?: return false
         if (!job.saved.add(r.copy(state = SavedFiles.State.DELETED, deletedAt = System.currentTimeMillis()))) {
             holding.restore(entry.id)
             return false
@@ -572,7 +587,10 @@ class SortService(
                         // Changed since it was saved: not this run's copy any more.
                         !job.verifySaved(r) -> left++
                         else -> {
-                            val entry = holding.put(copy, "undo", "undo:${run.id}", expectedSha = if (r.encrypted) null else r.sha256)
+                            val entry = holding.put(
+                                copy, "undo", "undo:${run.id}", expectedSha = if (r.encrypted) null else r.sha256,
+                                twin = original, twinSha = r.originalSha
+                            )
                             if (entry == null) {
                                 left++
                             } else if (!job.saved.add(r.copy(state = SavedFiles.State.UNDONE))) {
@@ -827,6 +845,7 @@ class SortService(
 
     override fun close() {
         stop()
+        if (duplicatesLazy.isInitialized()) duplicatesLazy.value.close()
         watchdog.close()
         if (readerLazy.isInitialized()) runCatching { readerLazy.value.ocr.close() }
     }

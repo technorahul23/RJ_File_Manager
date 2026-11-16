@@ -4,6 +4,44 @@ Version numbers are `1.0.<GitHub run number>`.
 
 ## Unreleased
 
+### Added — duplicate finder (Prompt 5)
+The engine and its routes. The Duplicates screens come with Prompt 7.
+- **Finds duplicates** among every file in the folders chosen in Settings and in the
+  destination folder. Exact copies: files are compared by size first, and only files that
+  share a size are read. Pictures that look the same: two picture fingerprints and the same
+  shape, so one photo at different sizes, or saved as JPEG and as PNG, is found (limit 90 %,
+  can be set from 70 to 100). Documents with the same text (PDF, Word, slides, sheets, text):
+  the words in order and the numbers must both reach the limit (95 %, 70 to 100), so two
+  bills from one company do not match. "Exact copies only" switches the look-alikes off.
+- **Versions.** Papers that are 80 % or more alike but under the limit, with a version word
+  in a name (v1, final, draft, copy, (1)) or different dates, are listed as versions. They
+  are never ticked and cannot be removed from the Duplicates page.
+- **Keep suggestion.** In each group the copies are ranked and all but the first are ticked.
+  Pictures: most pixels, then larger file, PNG or TIFF before JPEG, has a photo date, in the
+  destination folder, oldest. PDFs: all pages readable, sharper scan, has a text layer,
+  larger, in the destination, oldest. Office files: only exact copies are ticked. Never
+  ticked: a file in a protected folder, the only copy, a version. Each group says why its
+  copy was chosen. The "Selection assistant" setting changes the order (largest, highest
+  resolution, newest, oldest, in a folder picked on the PC).
+- **Removing, only after confirming.** A summary comes first: how many files, how much space,
+  which Holding folder they go to. Only the confirmation of that summary moves anything.
+  Just before each move the copy that stays is read again and must be unchanged. Files go to
+  the Holding folder on the same drive. One click puts a removal back. Never a permanent
+  delete, never the last copy, never a file in a protected folder.
+- **Holding folder after 30 days.** A held file goes to the Windows Recycle Bin, but only
+  while the copy that was kept is still there and unchanged, and only when Windows will
+  really keep it in the Recycle Bin (a fixed drive of this PC, Recycle Bin switched on, file
+  small enough for it). Otherwise it stays in the Holding folder. This also covers the files
+  that sorting puts there.
+- **Remembers its work.** Each file's fingerprints are kept in a small database in the app
+  data folder, so an unchanged file is not read a second time. The database holds no file
+  name, no folder and no text: paths are stored only as keyed hashes and the rest is sealed.
+- Files kept "online only" by a cloud folder are skipped and counted, so nothing is
+  downloaded. Folder links are not followed, so the search never leaves the chosen folders.
+- Diagnostics: 9 new lines (`dup…`), counts only.
+- New library: `sqlite-jdbc` 3.50.3.0 (SQLite, Apache License 2.0) for that database. It has
+  no internet code; the offline proof still passes.
+
 ### Added — sorting into folders (Prompt 4)
 - **Home** now works. "Select folder" opens a folder window on the PC; the app looks only in
   the folders chosen there, and puts sorted files only in the folder chosen there. Nothing is

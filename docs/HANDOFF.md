@@ -2,6 +2,126 @@
 
 Notes from one working session to the next. Newest first. Read `CLAUDE.md` first; it wins.
 
+## Prompt 5 (duplicate finder): built and tested, handed over 16 Nov 2026
+
+**To continue:** open a new session in this folder, add `..\family-vault` to it, and say
+"Read docs/HANDOFF.md and finish Prompt 5 on the current branch". Do the three steps under
+"Still open" in order. Review R1 (a fresh session, deletion safety) comes after step 1.
+
+### Where it stands
+
+- Branch `duplicates/prompt-5`, cut from `sorting/prompt-4`. Committed on this PC only: not
+  pushed, no pull request. `sorting/prompt-4` is not on GitHub either (checked with
+  `git ls-remote`: only `main` and the branches of pull requests 1, 2 and 3 are there).
+  Merge order for the owner: 1, 2, 3, 4, then this one.
+- The owner asked for a handoff while the checks were running. What was run, on this PC
+  (Windows 11, Android Studio's Java 21, Gradle offline):
+  - One full `gradlew build proveOffline --offline`: **passed** (every test of `core`,
+    `server` and `app`; offline proof parts a1, a2, b and c). It ran on the code as it was
+    before the four small changes in the next point.
+  - Written after that build had compiled: in `DuplicateService.kt` (a) the walk starts from
+    each chosen folder's real place on the disk (`toRealPath`), (b) a protected folder is
+    also recognised by its real place (`isProtected`), (c) a Word, sheet or text file over
+    64 MB is not opened for its text, (d) a group keeps its fingerprints (`Cluster.photo`,
+    `Cluster.text`); one new test (a protected folder chosen through a link); the tests and
+    `DuplicateChecks` make their temporary folder a real path. On this final code the 19
+    duplicate tests were run and **pass**. The full build and the offline proof were **not
+    run again** on it.
+- 19 new tests: `DuplicateServiceTest` (14), `DuplicateChecksTest` (3), `DuplicateApiTest` (2).
+- The real Windows Recycle Bin was tried once by hand with one made-up file
+  (`FV_REAL_RECYCLE_BIN=1`, see `DuplicateChecksTest`): the guard said yes and the file went
+  to the Recycle Bin. That test is off unless asked for.
+- **Not checked:** the GitHub build and its installer; SQLite inside the packaged app (the
+  packaged `--self-test` runs the `dupCache` line, so the GitHub build will show it); real-life
+  files; thousands of files (speed not measured); a second drive, a USB drive or a network
+  drive for the Holding area and the Recycle Bin guard; a file larger than the Recycle Bin;
+  a cloud folder's "online only" files (the attribute check is written from Windows'
+  documentation, not tried); HEIC pictures (no decoder: exact copies only).
+
+### What was built
+
+Core (`core/src/main/kotlin/familyvault/core/`), new on the PC:
+
+| File | What it is |
+|---|---|
+| `DuplicateService.kt` | Find (list → hash same-size files → fingerprints → groups), `groups()` (ranked and ticked under the settings as they are now), `prepare()` (summary + token), `remove(token)`, `undoLast()`, `emptyHolding()`. |
+| `PhotoHash.kt` | dHash (ported from the phone) and pHash on `BufferedImage`; score = the lower of the two. |
+| `PrintCache.kt` | SQLite cache by path + size + modified time. Path only as HMAC-SHA-256; fingerprints sealed (AES-256-GCM); the secret in a sealed side file. |
+| `DuplicateSettings.kt` | Limits (70–100), "exact copies only", Selection assistant order and folder. Sealed. |
+| `RecycleBin.kt` | `canTake` (fixed drive, Recycle Bin on, file small enough), then JNA's `moveToTrash`. |
+| `DuplicateSamples.kt`, `DuplicateChecks.kt` | Made-up pictures and papers; the 9 Diagnostics lines. |
+| `Holding.kt` (changed) | Each entry notes its "twin" (the copy that stays) and its SHA-256; `expire()`; states `RECYCLING`, `RECYCLED`. |
+
+`SortService.duplicates` hands out the finder (same folders, same Holding area).
+Server: `DuplicateRoutes.kt` (all under `/api/duplicates/`), `DuplicateDto.kt`.
+
+### Decisions taken
+
+1. **Removal needs the summary's token.** `/summary` moves nothing and returns a token;
+   `/remove` takes only that token (15 minutes, once). So no file moves without the owner
+   having been shown the numbers.
+2. **A Versions file cannot be removed from the Duplicates page**, even if chosen (review R1,
+   point 2). Not only "never pre-ticked".
+3. **The Recycle Bin can delete for good** (no Recycle Bin on the drive, switched off, file too
+   large). So a held file is handed over only when `RecycleBin.canTake` is sure, and only while
+   its twin is still there with the same SHA-256. Otherwise it stays held. A held file with no
+   twin noted (older entries) is never handed over.
+4. **Emptying runs at the start of each search and on request** (`/holding/empty`). Not on a
+   timer and not at app start.
+5. **PDF text for matching is the text layer of the first 3 pages only.** No text recognition
+   here: it would take hours on scans. A scanned PDF with no text layer is matched as an
+   exact copy only.
+6. **A document is compared only with its own kind**, so a Word file and the PDF made from it
+   are never called duplicates.
+7. **Picture score = the lower of dHash and pHash.** Safer than the average: two different
+   pictures must fool both.
+8. **The copied `DuplicateStore`, `DuplicatePrints`, `suggestKeep` and `group` are not used**
+   by the PC finder and were left as copied (no "improving" copied code).
+9. **Links and junctions are not followed**; a file reached twice is listed once.
+10. `sqlite-jdbc` 3.50.3.0 added (the "Storage: SQLite" decision in `CLAUDE.md`). The cache is
+    not a whole encrypted database: it has no plain path or text in it instead.
+
+### Still open
+
+1. **First:** run `./gradlew build proveOffline --offline` once more on the final code (Java
+   as under "Building on this PC" below). It is expected to pass; see "Where it stands".
+   Then tell the owner to open a fresh session for review R1.
+2. Review R1 in a fresh session (the owner starts it). Fixes go in a separate pull request.
+3. Push and open the pull request only when the owner says so (`sorting/prompt-4` must be
+   pushed first; this branch is cut from it); then wait for the GitHub build.
+4. Screens (Prompt 7): Duplicates page, Holding page, the two sliders, "exact copies only",
+   Selection assistant. All routes exist. No words were added to `strings.ts` yet.
+
+### Known gaps (told to the owner)
+
+- Not built: the daily search when the PC is idle and on mains power; the duplicate-plan CSV;
+  marking photos in a "Sent" folder; undo of a removal older than the last one (each held
+  file can still be put back one by one).
+- Fingerprinting uses up to 4 threads of its own, not the heavy-work lane.
+- The watchdog does not restart a stuck duplicate search (only reading is registered).
+- Cache rows of files that no longer exist are never cleaned out (they are small).
+- After a folder or person is renamed, sorting moves the sorted copies; a held original's
+  twin then points at the old place, so that file stays in the Holding folder instead of
+  going to the Recycle Bin. Safe, but it does not empty by itself.
+- If the owner removes a sorted copy as a duplicate, Review still lists it as done.
+
+### Things learned
+
+- **`Unit` as a class name** inside a Kotlin class breaks every `Unit` in it. The cluster
+  class is called `Cluster`.
+- **A word with a digit is a "number" for `TextPrint`.** Test papers that differ by a word
+  must use words without digits, or the numbers score drops to 0.
+- **A new library on this PC:** Gradle with Android Studio's Java cannot download (the
+  network inspects TLS and that Java has no Windows trust store). What worked: copy the
+  certificates Windows trusts into a PKCS12 file and pass it once:
+  `gradlew … -Djavax.net.ssl.trustStore=<file> -Djavax.net.ssl.trustStorePassword=changeit
+  -Djavax.net.ssl.trustStoreType=PKCS12`. After that `--offline` works again.
+- Windows shows a junction as "other" and as a directory at once
+  (`BasicFileAttributes.isOther`); the walk skips on `isOther` first.
+- The finder lists files by their real place on the disk (`toRealPath`). Tests must make
+  their temporary folder real too, because Windows may hand out a short form
+  (`RUNNER~1` on the GitHub build machine) and the paths would not compare equal.
+
 ## Prompt 4 (sorting into folders): built and tested on this PC, 16 Nov 2026
 
 **To continue:** open a new session in this folder, add `..\family-vault` to it, and say

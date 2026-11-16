@@ -148,7 +148,7 @@ parts so far. **Later** = not started; the prompt that brings it is named.
 | `Actions.kt` | **Done** (Prompt 2) | string keys and a lookup function instead of `R.string`/`getString` |
 | `KeystoreBox.kt` | **Done** (Prompt 2) | `SecretBox` copied (`SecretBox.kt`); `KeystoreBox` replaced by `DpapiBox.kt` |
 | `Grouping.kt` | **Done** (Prompt 2) | all but `EmbeddingModel`/`GemmaTextEmbedder` (optional ONNX embedder, Prompt 6); `TextEmbedder` kept |
-| `Duplicates.kt` | **Partly** (Prompt 2) | `PhotoPrint` compare helpers, `TextPrint`, `FilePrint`, both stores, keep suggestion, grouping, last-copy check. **Prompt 5:** `PhotoPrint.of/hashOf` on `BufferedImage`, folder walk, removal to the Holding area |
+| `Duplicates.kt` | **Done** (Prompts 2 and 5) | Prompt 2: `PhotoPrint` compare helpers, `TextPrint`, `FilePrint`, both stores, keep suggestion, grouping, last-copy check (copied, unchanged). Prompt 5: `PhotoPrint.of/hashOf` rewritten on `BufferedImage` in `PhotoHash.kt`. The PC's finder (`DuplicateService.kt`) is new: it uses the copied `TextPrint` and `PhotoPrint.percent/sameShape`; the copied stores, `suggestKeep` and `group` stay as the phone had them and are not used by it (the PC ranks by more rules, has Versions, and removes into the Holding area) |
 | `VaultSettings.kt` | **Partly** (Prompt 2) | `encryptedCategories`, `lastBackupAt`, `lastBackupPath`, `DEFAULT_ENCRYPTED`, `encryptedIn`; the rest with the code that uses it |
 | `PdfReader.kt` | **Done** (Prompt 3) | PDFBox 3 draws the pages (no Android `PdfRenderer`, no one-at-a-time gate); `BufferedImage`; heavy lane; shared `StuckGuard`. No `thumbnail` (screen, later) |
 | `Ocr.kt` | **Done** (Prompt 3) | Tesseract through Tess4J's direct bindings behind `OcrEngine`. A result counts only the words Tesseract is sure about and is marked "not trusted" when most of it is unsure; `better` prefers a trusted read. No `inRows`/`rows` (Tesseract returns lines in order) |
@@ -182,6 +182,17 @@ can save a chosen part of the plan; a failed copy is tried again when the owner 
 templates), `Categories.kt` (three default rules), `FolderScanner.kt` (the PC's other types).
 The "Encrypted" switch of `Catalog.Entry` and the FVT1 code are still there but never used
 for sorted copies (owner, 16 Nov 2026).
+
+### New on the PC (Prompt 5), not from the Android app
+
+`DuplicateService.kt` (find, group, keep suggestion, summary, remove, undo), `PhotoHash.kt`
+(dHash ported, pHash new), `PrintCache.kt` (SQLite cache: keyed hash of the path, sealed
+fingerprints), `DuplicateSettings.kt` (limits, "exact only", Selection assistant; sealed),
+`RecycleBin.kt` (the guard in front of the Windows Recycle Bin), `DuplicateSamples.kt` and
+`DuplicateChecks.kt` (made-up pictures and papers; 9 Diagnostics lines). `Holding.kt` gained
+the kept copy ("twin") of each held file and the 30-day emptying. Server: `DuplicateRoutes.kt`,
+`DuplicateDto.kt`. Tests: `DuplicateServiceTest` (14), `DuplicateChecksTest` (3),
+`DuplicateApiTest` (2).
 
 ### New on the PC (Prompt 4), not from the Android app
 

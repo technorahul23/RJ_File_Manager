@@ -17,6 +17,8 @@ poi = "5.5.1"
 tess4j = "5.16.0"
 twelvemonkeys = "3.13.1"
 metadata-extractor = "2.19.0"
+# Duplicate finder (Prompt 5): the fingerprint cache. Brings its own SQLite for Windows.
+sqlite-jdbc = "3.50.3.0"
 
 [libraries]
 ktor-server-core = { module = "io.ktor:ktor-server-core-jvm", version.ref = "ktor" }
@@ -45,6 +47,7 @@ imageio-jpeg = { module = "com.twelvemonkeys.imageio:imageio-jpeg", version.ref 
 imageio-tiff = { module = "com.twelvemonkeys.imageio:imageio-tiff", version.ref = "twelvemonkeys" }
 imageio-webp = { module = "com.twelvemonkeys.imageio:imageio-webp", version.ref = "twelvemonkeys" }
 metadata-extractor = { module = "com.drewnoakes:metadata-extractor", version.ref = "metadata-extractor" }
+sqlite-jdbc = { module = "org.xerial:sqlite-jdbc", version.ref = "sqlite-jdbc" }
 
 [plugins]
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }

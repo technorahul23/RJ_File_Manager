@@ -184,7 +184,8 @@ As built (Prompt 4):
 - "Always file <sender> under <head>": a sender on the issuers list gets that head as its
   usual one; any other sender is known by its name, which must be written in the document.
 - Not built yet: the optional AI step (Prompt 6); typing a password for a locked PDF; learning
-  a member's number from a correction; emptying the Holding area (Prompt 5).
+  a member's number from a correction. (Emptying the Holding area came with Prompt 5,
+  section 7.)
 
 ## 6. Files that fit no head
 
@@ -238,6 +239,35 @@ each group's copies and pre-tick all except the first:
 
 Phone: removal went to the vault Trash and was erased after 30 days. PC: Recycle Bin instead
 of erasing, so the owner has a second chance.
+
+As built (Prompt 5; screens come with Prompt 7):
+- Searched: the folders to scan and the destination. Hidden folders, the app's data and the
+  Holding folders are left out. A folder link or junction is never followed. Empty files and
+  files a cloud folder keeps "online only" are left out (the second kind is counted).
+- Pictures: the score is the lower of the two hashes' scores, so both must reach the limit.
+- Documents: the text layer of a PDF's first 3 pages (nothing is recognised from pictures
+  for this; a scan with no text layer is compared as an exact copy only). Word, slides,
+  sheets and text files are read whole by the reader. A document is compared only with its
+  own kind (PDF with PDF, Word with Word). Two documents with different page counts never
+  score above 95 %.
+- Versions: single files only, 80 % up to the documents limit, and a version word in either
+  name or different modified days. A Versions file cannot be removed from here at all.
+- Office and other files: a file is ticked only when a file that stays has the same SHA-256.
+- "All pages readable" is what the reading job found for that file; for a file it has not
+  read: the PDF opens without a password. "Image DPI" of a PDF: its largest picture on the
+  first 3 pages.
+- Removing takes two calls: the summary gives a token (valid 15 minutes, once), and only that
+  token removes. Before each move: the file is not protected, is unchanged, and a copy that
+  stays exists, is not the same file under another name, and has the SHA-256 it had.
+- Each held file notes the copy that was kept. After 30 days it goes to the Recycle Bin only
+  while that copy is there with the same SHA-256, and only on a fixed drive whose Recycle Bin
+  is on and large enough. Else it stays held. This runs at the start of each search and on
+  request. Sorting's held files (Move mode, undo) note their copy the same way.
+- The fingerprint cache is SQLite (`duplicates\\prints.db`): path as a keyed hash, size,
+  modified time, and the fingerprints sealed with AES-256-GCM. A damaged cache is set aside
+  and started again; it is never needed to get a file back.
+- Not built yet: the daily search when the PC is idle; the duplicate-plan CSV; "Sent" folder
+  marks; undo of a removal older than the last one (each held file can be put back singly).
 
 ## 8. Search
 
