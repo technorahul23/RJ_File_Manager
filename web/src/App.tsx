@@ -7,6 +7,7 @@ import { ReviewPage } from './pages/ReviewPage';
 import { DuplicatesPage } from './pages/DuplicatesPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { DiagnosticsPage } from './pages/DiagnosticsPage';
+import { SettingsFoldersPage, SettingsHeadsPage, SettingsMembersPage, SettingsRulesPage } from './pages/SortSettingsPages';
 import { NotFoundPage } from './pages/NotFoundPage';
 
 const NAV: { path: string; label: StringKey }[] = [
@@ -28,6 +29,14 @@ function pageFor(path: string): ReactNode {
       return <SettingsPage />;
     case '/settings/diagnostics':
       return <DiagnosticsPage />;
+    case '/settings/folders':
+      return <SettingsFoldersPage />;
+    case '/settings/heads':
+      return <SettingsHeadsPage />;
+    case '/settings/members':
+      return <SettingsMembersPage />;
+    case '/settings/rules':
+      return <SettingsRulesPage />;
     default:
       return <NotFoundPage />;
   }

@@ -4,6 +4,54 @@ Version numbers are `1.0.<GitHub run number>`.
 
 ## Unreleased
 
+### Added — sorting into folders (Prompt 4)
+- **Home** now works. "Select folder" opens a folder window on the PC; the app looks only in
+  the folders chosen there, and puts sorted files only in the folder chosen there. Nothing is
+  assumed or suggested. "Find and sort my files" stays greyed out until both are chosen.
+- **Plan, then Apply.** "Find and sort my files" finds, reads and sorts, and makes a plan:
+  each file, where it would go, why, the rule that matched, and how sure the app is. Nothing
+  is copied or moved until Apply is pressed in **Review**.
+- **Copy (default) or Move.** Apply copies each file into
+  `<destination>\<Person or Home (shared)>\<Folder>\<Year or financial year>\
+  <YYYY-MM-DD>_<Folder>_<Sender>.<ext>` and checks the copy's SHA-256 against the original.
+  In Move mode the original then goes to the Holding folder on the same drive
+  (`<drive>:\FamilyVault Holding\`), after the copy and the original are checked once more.
+  Never a delete. A file in a protected folder is copied only. `_2` on name clashes; never an
+  account or ID number in a file name.
+- **Undo last run.** Every Apply is one journal entry. Undo puts the originals back and takes
+  that run's copies out of the destination into the Holding folder. A copy is taken out only
+  when its original is back unchanged and the copy itself is unchanged; otherwise it stays.
+- **No member match, no filing.** A file that names no person on the list is never filed by
+  itself; it waits under "Check these", with the reason in plain words (no person found, looks
+  like an advert, empty form, no rule for a folder, needs a password, and so on).
+- **Learning.** Changing a file in Review offers "Always file <sender> under <folder>"; the
+  choice is kept as the owner's rule and the waiting files are tried again at once.
+- **Settings:** folders to look in, protected folders, destination, Copy or Move; a starting
+  set of folders (Family (India), Work / Office, Photos & media, Custom); add, rename and
+  remove folders, as many as needed ("Add a folder"); people with name spellings in English
+  and Hindi and their numbers (kept as a salted SHA-256 and the last 4 only); senders; rules
+  (any word, all words, exact phrase, pattern, close spelling). Removing a folder or a person
+  never deletes a file: the app asks where their files go and moves them.
+- **Photos & media set:** pictures are sorted by what the file says, with no person needed:
+  screenshots and WhatsApp pictures by name, pictures with text as scans, all others into
+  `Photos\<Year>\<Month>` by the date inside the photo. Photos keep their own names.
+- **No encrypted folders** (owner, 16 Nov 2026): every sorted copy is a normal file that opens
+  in any program. The app's own small data files stay sealed.
+- Review shows the four counts: sorted by rules, by AI, by the owner, waiting.
+- Whenever people, numbers or rules change, the waiting files are tried with the rules again.
+  The start of each document's text is kept sealed for this, so nothing is read twice.
+- The folder scanner now also lists Word, PowerPoint, text, web page, mail and zip files.
+- Three more default rules, for folders that had none: Property & Vehicle, Home appliances,
+  Electronics.
+- Settings › Diagnostics has 7 new lines: made-up documents are planned, applied, undone,
+  applied in Move mode and undone again. Counts only.
+- No new library.
+
+Not yet: password PDFs have no screen to type the password (they wait under "Check these").
+The Holding folder is not emptied into the Recycle Bin yet (Prompt 5). Videos are not
+sorted. Optional AI and grouping of leftover files come in Prompt 6. The screens are plain;
+Prompt 7 polishes them.
+
 ### Added — the universal reader (Prompt 3)
 - The app can now read files of every type in the spec, every page, sheet and slide:
   PDF, pictures (JPEG, PNG, TIFF, WebP, BMP), Word (.docx, .doc), rich text, PowerPoint

@@ -111,6 +111,9 @@ no text to match: a name that starts with "Screenshot" → Screenshots; a WhatsA
 (`IMG-YYYYMMDD-WA…`) → WhatsApp images; a picture with 15 words or more → Scans; every other
 picture → `Photos\<Year>\<Month>` by the date inside the photo, else the file's date. Photos
 keep their own file names. Plan first, then Apply, like documents. Videos come later.
+As built: Screenshots, WhatsApp images and Scans get a year folder (`Screenshots\2025`). The
+four photo heads are found by their names; one that is renamed keeps the photos already
+planned for it, but new photos of that kind then go to Photos by date.
 
 **Template "Custom":** starts with `Other\Unsorted` only.
 
@@ -165,6 +168,23 @@ the owner presses Apply.
 - Every Apply is one journal entry; "Undo last run" restores it.
 
 Report: how many were settled by rules, by AI, by the owner, and how many wait. Counts only.
+
+As built (Prompt 4):
+- "Select folder" is a folder window opened by the app on the PC. The page never sends a
+  folder; the server refuses one.
+- Apply is the phone's save job (copy → SHA-256 of the copy read back from the disk → record).
+  The plan lists a file as ready only when the rules filed it, which needs a member match.
+- Undo never deletes: the run's copies go into the Holding area. A copy stays in place when
+  its original is not back unchanged, or the copy itself was changed since.
+- Confidence is shown as Sure / Fairly sure / Not sure / Your choice, not as a percent.
+- A photo with fewer than 15 words and a zip file are not in the plan (counted only), except
+  with the "Photos & media" template (section 4).
+- The start of each document's text (40,000 characters) is kept sealed in the app data
+  folder, so files can be sorted again without being read again. It will feed the search index.
+- "Always file <sender> under <head>": a sender on the issuers list gets that head as its
+  usual one; any other sender is known by its name, which must be written in the document.
+- Not built yet: the optional AI step (Prompt 6); typing a password for a locked PDF; learning
+  a member's number from a correction; emptying the Holding area (Prompt 5).
 
 ## 6. Files that fit no head
 

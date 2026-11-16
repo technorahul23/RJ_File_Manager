@@ -157,10 +157,10 @@ parts so far. **Later** = not started; the prompt that brings it is named.
 | `DocumentReader.kt` | **Done** (Prompt 3) | hands the PC's new types to `OfficeReader` |
 | `HeavyLane.kt` | **Done** (Prompt 3) | several heavy steps at once, limit from CPU cores and free memory; `StuckPages`; new `StuckGuard`. No `WorkGate` (battery, heat) or `WorkPause` (WorkManager) |
 | `Jobs.kt` | **Partly** (Prompt 3) | `Job`, `JobWait` (was `WorkGate.Wait`), `JobState`, `JobBoard` (memory + one file), `SafeText`, `JobLines.currentWait`, `Watchdog`. **Prompt 7:** status-line texts, `FindSteps`, `JobButtons` |
-| `FilterJob.kt` | **Partly** (Prompt 3) | the reading half, rewritten as `ReadJob` (several documents at once, a checkpoint per document, JSON lines). **Prompt 4:** finding files, the sorting rounds, the hooks to the classifier |
+| `FilterJob.kt` | **Done** (Prompts 3 and 4) | the reading half, rewritten as `ReadJob` (several documents at once, a checkpoint per document, JSON lines). The finding and sorting half is `SortService` (`Sorting.kt`, new on the PC): scan → read → classify as each document finishes → plan. No Gemma rounds (optional AI, Prompt 6) |
 | `ReadModel.kt` | **Extended** (Prompt 3) | new `DocType` values, `ReadStatus.UNREADABLE`, picture facts and "wrong extension" in `ReadTally` |
-| `VaultBackup.kt` | **Later** (Prompt 4) | reads the search database (`SearchIndex`), which is not ported yet |
-| `SearchIndex.kt` | **Later** (Prompt 4+) | as planned below |
+| `VaultBackup.kt` | **Later** (Prompt 9) | reads the search database (`SearchIndex`), which is not ported yet |
+| `SearchIndex.kt` | **Later** (with the search screen) | as planned below |
 | `Cas.kt`, `MoneySamples.kt`, `LabValues.kt`, `MedicalSamples.kt`, `Money.kt`, `Medical.kt`, `Reminders.kt` | **Later** | with the Money, Medical and Reminders modules |
 | Tier D files, `Gemma.kt` | **Not reused** | Android only |
 
@@ -173,6 +173,23 @@ lost, dead DPAPI key set aside), finding files (scanner), book signs, password c
 password file, Hindi sound-alike keys, grouping (pharmacy receipts), duplicates (last copy,
 keep order, limits, text print), one name per action. Checks that need the reader, search
 index, settings screens or Android come with those parts.
+
+### Changed in Prompt 4 (each file's header says so)
+
+`Classifier.kt` (`Result.rule`: the rule that decided the head), `VaultFiles.kt` (`SaveJob.step`
+can save a chosen part of the plan; a failed copy is tried again when the owner asks;
+`SavedFiles.State.UNDONE`; no `.nomedia` files on the PC), `VaultLists.kt` (`replaceAll`, for
+templates), `Categories.kt` (three default rules), `FolderScanner.kt` (the PC's other types).
+The "Encrypted" switch of `Catalog.Entry` and the FVT1 code are still there but never used
+for sorted copies (owner, 16 Nov 2026).
+
+### New on the PC (Prompt 4), not from the Android app
+
+`Sorting.kt` (`SortService`: plan, Apply in Copy or Move mode, Undo, corrections, Settings
+changes, photo sorting), `SortSettings.kt` (folders, mode, template; sealed), `Templates.kt`,
+`Holding.kt` (the Holding area), `DocTexts.kt` (kept text, sealed), `SortSamples.kt` and
+`SortChecks.kt` (made-up documents and the Diagnostics lines). Server: `SortRoutes.kt`,
+`SortDto.kt`. App: `FolderDialog.kt`. Tests: `SortServiceTest` (19) and `SortApiTest` (2).
 
 ### New on the PC (Prompt 3), not from the Android app
 
