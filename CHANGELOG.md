@@ -37,6 +37,8 @@ Version numbers are `1.0.<GitHub run number>`.
   with its own settings, keys and Holding area. While it is on, every page works on it and a
   banner says so; "Leave the demo" goes back to the owner's own data, which is never touched.
 - Five Diagnostics lines: searchWords, searchFilters, searchSealed, previews, demoFiles.
+- Fixed: the Duplicates status could say "finished" with the counts from before the search
+  ended (it read the counts first). It now reads "still working?" first.
 - Tests: `ScreenChecksTest`, `ScreenApiTest` (loads the demo data and checks every screen's
   data: plan, check list, duplicates, Holding area, search, preview, leaving the demo).
 

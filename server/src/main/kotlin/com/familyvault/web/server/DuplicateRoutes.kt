@@ -47,11 +47,16 @@ class DuplicateApi(private val ctx: ServerContext) {
     private fun changed() = synchronized(lock) { cached = null }
 
     private fun status(): DupStatusDto {
+        // "Still working?" is read before the counts: a search that ends while the counts are
+        // worked out is then still shown as running, never as finished with old counts.
+        val phase = finder.phase.name
+        val running = finder.isFinding
+        val removing = finder.isRemoving
         val c = finder.counts(views())
         return DupStatusDto(
-            phase = finder.phase.name,
-            running = finder.isFinding,
-            removing = finder.isRemoving,
+            phase = phase,
+            running = running,
+            removing = removing,
             done = finder.done,
             total = finder.total,
             onlineOnlySkipped = finder.onlineOnlySkipped,

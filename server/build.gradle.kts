@@ -50,4 +50,7 @@ tasks.test {
     useJUnitPlatform()
     // A failed test shows its message and line in the GitHub build log (test data is made up).
     testLogging { events("failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
+    // Diagnostics really reads, sorts and searches made-up files; on GitHub's build machine that
+    // takes longer than the coroutine test's usual 1 minute.
+    systemProperty("kotlinx.coroutines.test.default_timeout", "5m")
 }
