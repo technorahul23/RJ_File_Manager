@@ -91,12 +91,13 @@ class DeletionSafetyReviewTest {
     // ================================================================ the findings, fixed
 
     /**
-     * Guard. Sorting decides "protected" by [SaveJob.isInside] (canonical paths). On Java 21 a
-     * canonical path on Windows resolves a junction, so a protected folder picked through a
-     * link still protects its files. Kept so a change of Java or of that check is caught.
+     * R1-F6 (high). Sorting decided "protected" by [SaveJob.isInside] (canonical paths) only.
+     * On the development PC's Java (Android Studio's) a canonical path resolves a junction and
+     * this passed; on the GitHub build's Java it does not, and a protected folder picked
+     * through a link did not protect its files: Move mode moved them. Fixed: real paths too.
      */
     @Test
-    fun `R1-G2 move mode never moves a file whose protected folder was picked through a link`() = SortEnv("g2").use { env ->
+    fun `R1-F6 move mode never moves a file whose protected folder was picked through a link`() = SortEnv("f6").use { env ->
         if (!isWindows) return@use
         val vault = File(env.root, "Vault").apply { mkdirs() }
         val link = File(env.root, "vault-link")
@@ -310,12 +311,14 @@ class DeletionSafetyReviewTest {
     }
 
     /**
-     * The 30-day check must not accept the held file itself, seen through a folder link, as
-     * "the copy that stays". The index entry is written by hand: no path in the app makes one
-     * like it today, so this guards the check itself.
+     * R1-F7 (low). The 30-day check must not accept the held file itself, seen through a
+     * folder link, as "the copy that stays". It compared canonical paths, which on the GitHub
+     * build's Java do not resolve a junction, so it did. Fixed: the file system is asked
+     * (Files.isSameFile); the duplicate finder's "same file by another name" check too. The
+     * index entry is written by hand: no path in the app makes one like it today.
      */
     @Test
-    fun `R1-G1 a held file whose kept copy is itself seen through a link is never recycled`() = HoldEnv("twinlink").use { env ->
+    fun `R1-F7 a held file whose kept copy is itself seen through a link is never recycled`() = HoldEnv("twinlink").use { env ->
         if (!isWindows) return@use
         val held = File(env.holdingDir, "2026-10-01/twin-test/deed.txt").apply { parentFile.mkdirs(); writeText("made-up deed") }
         val sha = sha256Of(held)
