@@ -13,8 +13,14 @@ this folder at the same time.
 
 - Committed on this PC; not pushed, no pull request (the branches below it are not on GitHub
   either). Merge order for the owner: 1, 2, 3, 4, 5, R1 fixes, then this one.
-- Checked on this PC (Windows 11, Android Studio's Java 21, Gradle offline): see the pull
-  request text / the last line of "Still open" for the full-build result.
+- Checked on this PC (Windows 11, Android Studio's Java 21, Gradle offline):
+  `gradlew build proveOffline :app:slimOnnxRuntime --offline -x :web:npmInstall` **passes**.
+  161 tests in `core`, 15 in `server`, 9 in `app`; offline proof parts a1, a2, b and c. The
+  app's `--self-test` run from `app/build/install/app` (slimmed ONNX jar, 4 MB): 51 of 52, all
+  four new lines pass; the one failure is `noJavaWebClientModule`, expected with a full Java
+  (only the installer's trimmed Java leaves that module out).
+- `web/node_modules` in the second working copy was copied from the first, and `npm ci` was
+  skipped (`-x :web:npmInstall`): it would download again.
 - 33 new tests: `LocalAiTest` (14), `GroupingServiceTest` (11), `EmbeddingTest` (4),
   `GroupApiTest` (4). The AI client is tested against `FakeModelServer` on 127.0.0.1;
   grouping with key words alone, with a stand-in embedder and with a real ONNX model
