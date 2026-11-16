@@ -26,8 +26,11 @@ and `WEB_APP_BLUEPRINT.md`. `CLAUDE.md` rules win if anything here seems to clas
 - **Protected folders:** files in them are never selected for removal or moved; they can
   still be read, sorted (copy only) and used as the "keep" copy.
 - Hidden folders (name starts with ".") and the app's own folders (destination, Holding area,
-  app data) are skipped. Each real folder is visited once; link loops end the walk.
-- Network drives: allowed, read-only by default, with a warning that they are slow.
+  app data) are skipped. Each real folder is visited once. A folder link or junction inside a
+  chosen folder is never followed (review R1); a chosen folder may itself be one.
+- Network drives: allowed, read-only by default, with a warning that they are slow. As built:
+  a file on a network share or network drive has no Holding folder, so it is never moved
+  (Move mode keeps it, the duplicate finder refuses it); it is still read and copied.
 
 ## 3. Reading every file
 
@@ -260,7 +263,8 @@ As built (Prompt 5; screens come with Prompt 7):
   token removes. Before each move: the file is not protected, is unchanged, and a copy that
   stays exists, is not the same file under another name, and has the SHA-256 it had.
 - Each held file notes the copy that was kept. After 30 days it goes to the Recycle Bin only
-  while that copy is there with the same SHA-256, and only on a fixed drive whose Recycle Bin
+  while that copy is there with the same SHA-256 and the held file itself is unchanged
+  (review R1), and only on a fixed drive whose Recycle Bin
   is on and large enough. Else it stays held. This runs at the start of each search and on
   request. Sorting's held files (Move mode, undo) note their copy the same way.
 - The fingerprint cache is SQLite (`duplicates\\prints.db`): path as a keyed hash, size,

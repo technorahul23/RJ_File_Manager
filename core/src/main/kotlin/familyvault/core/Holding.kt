@@ -1,5 +1,7 @@
 package familyvault.core
 
+import com.sun.jna.platform.win32.Kernel32
+import com.sun.jna.platform.win32.WinBase
 import org.json.JSONObject
 import java.io.File
 import java.nio.file.Files
@@ -28,7 +30,7 @@ class HoldingArea(
     private val rootFor: (File) -> File? = ::driveHolding
 ) {
 
-    enum class State { MOVING, HELD, RESTORED, FAILED, RECYCLING, RECYCLED }
+    enum class State { MOVING, HELD, RESTORING, RESTORED, FAILED, RECYCLING, RECYCLED }
 
     data class Entry(
         val id: String,
@@ -132,7 +134,12 @@ class HoldingArea(
             val original = File(entry.original)
             if (!held.isFile || original.exists()) return false
             original.parentFile?.let { if (!it.isDirectory && !it.mkdirs()) return false }
-            if (!move(held, original, entry.sha256)) return false
+            // Written and on the disk before the file moves back, as for every move here (review R1-F5).
+            if (!log.append(entry.copy(state = State.RESTORING).toJson())) return false
+            if (!move(held, original, entry.sha256)) {
+                log.append(entry.toJson())
+                return false
+            }
             log.append(entry.copy(state = State.RESTORED, restoredAt = System.currentTimeMillis()).toJson())
             // The entry's own folder, now empty; the delete does nothing if anything is in it.
             held.parentFile?.delete()
@@ -144,15 +151,28 @@ class HoldingArea(
 
     /**
      * After a crash: a move that was written down but not marked done is looked at again. The
-     * file is either in the Holding area (then it is marked held) or still in its place (then
-     * the move is marked as not done). Returns how many entries were settled.
+     * file is either in the Holding area, whole (then it is marked held, whatever is at its old
+     * place now, so it stays listed and can be put back), or not (then the move is marked as
+     * not done). A restore cut off the same way is settled by where the file is. Returns how
+     * many entries were settled.
      */
     fun recover(): Int = synchronized(LOCK) {
         var settled = 0
         for (e in entries().values.filter { it.state == State.MOVING }) {
-            val held = File(e.held)
-            val state = if (held.isFile && held.length() == e.size && !File(e.original).exists()) State.HELD else State.FAILED
+            // Review R1-F4: judged by the held file alone; a new file at the old place does not hide it.
+            val state = if (isWhole(File(e.held), e)) State.HELD else State.FAILED
             if (log.append(e.copy(state = state).toJson())) settled++
+        }
+        // Review R1-F5: cut off while a file went back. Still in the Holding area: still held.
+        for (e in entries().values.filter { it.state == State.RESTORING }) {
+            val next = if (File(e.held).isFile) e.copy(state = State.HELD) else e.copy(state = State.RESTORED, restoredAt = System.currentTimeMillis())
+            if (log.append(next.toJson())) settled++
+        }
+        // A restore by an older build (nothing written before the move): the file is back in its
+        // place, the same as it was, and no longer in the Holding area.
+        for (e in entries().values.filter { it.state == State.HELD && !File(it.held).exists() }) {
+            if (!isWhole(File(e.original), e)) continue
+            if (log.append(e.copy(state = State.RESTORED, restoredAt = System.currentTimeMillis()).toJson())) settled++
         }
         // Cut off while a file went to the Recycle Bin: it is there, or still held.
         for (e in entries().values.filter { it.state == State.RECYCLING }) {
@@ -166,7 +186,10 @@ class HoldingArea(
     class Expired(
         val recycled: Int = 0,
         val bytes: Long = 0,
-        /** Old enough, but kept: the copy that made it safe to remove is gone or changed, or none was noted. */
+        /**
+         * Old enough, but kept: the copy that made it safe to remove is gone or changed, or none
+         * was noted, or the held file itself changed since it was checked.
+         */
         val keptNoOtherCopy: Int = 0,
         /** Old enough, but kept: this drive has no Recycle Bin to take it, or Windows refused. */
         val keptNoRecycleBin: Int = 0
@@ -193,8 +216,11 @@ class HoldingArea(
                 val held = File(e.held)
                 if (!held.isFile) continue
                 val twin = e.twin.takeIf { it.isNotEmpty() }?.let { File(it) }
+                // Review R1-F2: the held file must still be the content that was checked; if it
+                // changed since, that content is nowhere else and it stays here.
                 val safe = twin != null && e.twinSha.isNotEmpty() && twin.isFile &&
-                    twin.canonicalPath != held.canonicalPath && sha256Of(twin) == e.twinSha
+                    twin.canonicalPath != held.canonicalPath && sha256Of(twin) == e.twinSha &&
+                    held.length() == e.size && sha256Of(held) == e.sha256
                 if (!safe) {
                     noCopy++
                     continue
@@ -217,6 +243,10 @@ class HoldingArea(
         }
         Expired(recycled, bytes, noCopy, noBin)
     }
+
+    /** [file] is there with the size and SHA-256 [e] noted. */
+    private fun isWhole(file: File, e: Entry): Boolean =
+        runCatching { file.isFile && file.length() == e.size && sha256Of(file) == e.sha256 }.getOrDefault(false)
 
     /**
      * One rename on the same drive. Across drives (only when the Holding folder was put
@@ -253,7 +283,30 @@ class HoldingArea(
         private const val DAY_MS = 24L * 60 * 60 * 1000
         private val LOCK = Any()
 
-        /** `<drive>:\FamilyVault Holding` for the drive (or network share) [file] is on. */
-        fun driveHolding(file: File): File? = file.toPath().toAbsolutePath().root?.resolve(FOLDER)?.toFile()
+        /**
+         * `<drive>:\FamilyVault Holding` for the drive [file] is on. Null for a network share or a
+         * mapped network drive (docs/SPEC.md section 2: network drives are read-only), and for
+         * a drive that cannot be told apart: nothing there is ever moved (review R1-F3).
+         */
+        fun driveHolding(file: File): File? {
+            val root = runCatching { file.toPath().toAbsolutePath().root }.getOrNull() ?: return null
+            if (!isLocalDrive(root.toString())) return null
+            return root.resolve(FOLDER).toFile()
+        }
+
+        private val isWindows = System.getProperty("os.name").orEmpty().lowercase().contains("windows")
+
+        /** A drive letter of this PC: a fixed or removable drive (not a share, a network drive or a CD). */
+        fun isLocalDrive(root: String): Boolean {
+            if (!isWindows) return root == "/"
+            if (!Regex("^[A-Za-z]:\\\\$").matches(root)) return false
+            return try {
+                Kernel32.INSTANCE.GetDriveType(root) in setOf(WinBase.DRIVE_FIXED, WinBase.DRIVE_REMOVABLE, WinBase.DRIVE_RAMDISK)
+            } catch (e: Exception) {
+                false
+            } catch (e: LinkageError) {
+                false
+            }
+        }
     }
 }

@@ -4,6 +4,19 @@ Version numbers are `1.0.<GitHub run number>`.
 
 ## Unreleased
 
+### Fixed — deletion safety review R1
+Report and tests: `docs/reviews/R1-deletion-safety.md`, `DeletionSafetyReviewTest`.
+- **Sorting stays in the chosen folders.** A folder link (junction) inside a chosen folder was
+  followed, so with Move mode on, files from folders the owner never chose could be moved to
+  the Holding area. Links are no longer followed, as in the duplicate finder.
+- **A held file that changed is kept.** After 30 days a file goes to the Recycle Bin only if
+  it is still exactly what was checked, not only its kept copy.
+- **Network drives are left alone.** Files on a network share or network drive are never moved
+  (no Holding folder there), as the spec says. They are still read and copied.
+- **Crash safety of the Holding area.** "Put back" now writes its note before the file moves;
+  after a crash, a file in the Holding area always stays listed, and a file that is already
+  back is no longer listed as held.
+
 ### Added — duplicate finder (Prompt 5)
 The engine and its routes. The Duplicates screens come with Prompt 7.
 - **Finds duplicates** among every file in the folders chosen in Settings and in the

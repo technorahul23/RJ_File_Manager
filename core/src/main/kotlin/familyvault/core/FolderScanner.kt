@@ -1,10 +1,14 @@
 // Copied from Family Vault vault/src/main/java/com/familyvault/app/FolderScanner.kt at commit ae75b70;
 // changes: package name; Prompt 4 (separate commit): the PC's other file types (Word, slides,
 // text, web pages, mail, zip, more picture and sheet formats) are listed too, as Kind.DOCUMENT.
+// Review R1 fix (PC): folder links, junctions and file links are not followed (was: followed,
+// so a junction led the walk out of the chosen folders).
 package familyvault.core
 
 import java.io.File
 import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.Path
 
 /**
  * Walks a folder and counts the files that could be documents: PDFs, photos and
@@ -14,7 +18,8 @@ import java.io.IOException
  *
  * Hidden folders (name starts with ".") are skipped, so are the vault's own folders.
  * Each folder is visited once by its real path, across every scan made with the same
- * scanner, so a link that loops back ends the walk and overlapping sources count once.
+ * scanner, so overlapping sources count once. A link or junction inside a chosen folder is
+ * never followed, so the walk cannot leave the folders the owner chose.
  */
 class FolderScanner(
     private val skip: Set<File> = emptySet(),
@@ -40,6 +45,8 @@ class FolderScanner(
         var hiddenFoldersSkipped = 0
         var unreadableFolders = 0
         var foldersSeenBefore = 0
+        /** PC: folder links, junctions and file links inside the chosen folders, not followed. */
+        var linksSkipped = 0
     }
 
     private val visited = mutableSetOf<String>()
@@ -58,11 +65,18 @@ class FolderScanner(
                 continue
             }
             val children = folder.listFiles()
-            if (children == null) {
+            val parentReal = runCatching { folder.toPath().toRealPath() }.getOrNull()
+            if (children == null || parentReal == null) {
                 result.unreadableFolders++
                 continue
             }
             for (child in children) {
+                // PC (review R1-F1): a folder link or junction, or a file link, is never followed:
+                // the walk stays inside the folders the owner chose (the chosen folder itself may be one).
+                if (isLink(child, parentReal)) {
+                    result.linksSkipped++
+                    continue
+                }
                 if (child.isDirectory) {
                     if (child.name.startsWith(".")) result.hiddenFoldersSkipped++
                     else if (depth < maxDepth) pending.addLast(child to depth + 1)
@@ -111,6 +125,20 @@ class FolderScanner(
                     else -> Kind.DOCUMENT
                 }
             }
+        }
+
+        /**
+         * True when [child] (in the folder whose real place is [parentReal]) is a link: a file
+         * link, or a folder whose real place is somewhere else (a junction or a folder link).
+         * Judged by where it really is, not by the "reparse point" mark, which OneDrive's own
+         * folders carry too. Anything that cannot be found out counts as a link (not followed).
+         */
+        private fun isLink(child: File, parentReal: Path): Boolean = try {
+            val path = child.toPath()
+            Files.isSymbolicLink(path) ||
+                (Files.isDirectory(path) && path.toRealPath() != parentReal.resolve(child.name))
+        } catch (e: Exception) {
+            true
         }
 
         private fun canonical(file: File): String? =
