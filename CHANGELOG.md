@@ -48,6 +48,10 @@ Report and tests: `docs/reviews/R1-deletion-safety.md`, `DeletionSafetyReviewTes
   it is still exactly what was checked, not only its kept copy.
 - **Network drives are left alone.** Files on a network share or network drive are never moved
   (no Holding folder there), as the spec says. They are still read and copied.
+- **Protected folders picked through a link protect their files in sorting too.** Found by
+  the GitHub build: its Java does not see through folder links when comparing paths (the
+  development PC's Java does). Sorting now also compares real places on the disk, as the
+  duplicate finder did. "The same file under another name" is now asked of Windows directly.
 - **Crash safety of the Holding area.** "Put back" now writes its note before the file moves;
   after a crash, a file in the Holding area always stays listed, and a file that is already
   back is no longer listed as held.

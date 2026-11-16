@@ -58,8 +58,18 @@ class SortSettings(private val store: SealedJson) {
 
     fun setTemplate(id: String): Boolean = edit { it.put(TEMPLATE, id) }
 
-    /** True when [file] is in a protected folder: it is copied, never moved or removed. */
-    fun isProtected(file: File): Boolean = protectedFolders.any { SaveJob.isInside(file, File(it)) }
+    /**
+     * True when [file] is in a protected folder: it is copied, never moved or removed. By the
+     * paths as they are written, and by their real places on the disk: a protected folder
+     * picked through a link (a junction) still protects its files. Review R1-F6: a canonical
+     * path does not resolve a junction on every Java build, so that alone is not enough.
+     */
+    fun isProtected(file: File): Boolean {
+        val folders = protectedFolders.map { File(it) }
+        if (folders.any { SaveJob.isInside(file, it) }) return true
+        val real = runCatching { file.toPath().toRealPath() }.getOrNull() ?: return false
+        return folders.any { folder -> runCatching { real.startsWith(folder.toPath().toRealPath()) }.getOrDefault(false) }
+    }
 
     private fun list(key: String): List<String> {
         val a = store.load()?.optJSONArray(key) ?: return emptyList()

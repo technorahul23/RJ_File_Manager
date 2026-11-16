@@ -809,13 +809,14 @@ class DuplicateService(
     private fun moveOne(group: Group, item: Item, chosen: Set<String>, keepers: List<Item>, removalId: String): String? {
         blockOf(group, item, chosen)?.let { return it }
         val file = File(item.path)
-        val real = runCatching { file.canonicalPath }.getOrNull() ?: return GONE
+        if (!file.isFile) return GONE
         // The copy that stays: still there, not this same file by another name, and read again now.
+        // "Same file" is asked of the file system (review R1-F7), not judged by canonical paths.
         val keeper = keepers.firstOrNull { k ->
             val kept = File(k.path)
             k.sha.isNotEmpty() && kept.isFile && ReadRecord.keyOf(kept) == k.key &&
                 (group.kind != Kind.EXACT || k.sha == item.sha) &&
-                runCatching { kept.canonicalPath != real && sha256Of(kept) == k.sha }.getOrDefault(false)
+                runCatching { !Files.isSameFile(kept.toPath(), file.toPath()) && sha256Of(kept) == k.sha }.getOrDefault(false)
         } ?: return KEPT_COPY_GONE
         // The Holding area checks the file against its SHA-256 and writes its index first.
         holding.put(file, REASON, TAG + removalId, expectedSha = item.sha, twin = File(keeper.path), twinSha = keeper.sha) ?: return NOT_MOVED

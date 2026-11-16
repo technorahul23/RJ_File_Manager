@@ -218,8 +218,10 @@ class HoldingArea(
                 val twin = e.twin.takeIf { it.isNotEmpty() }?.let { File(it) }
                 // Review R1-F2: the held file must still be the content that was checked; if it
                 // changed since, that content is nowhere else and it stays here.
+                // Review R1-F7: "not the held file itself" by the file system (Files.isSameFile),
+                // not by canonical paths, which do not resolve a junction on every Java build.
                 val safe = twin != null && e.twinSha.isNotEmpty() && twin.isFile &&
-                    twin.canonicalPath != held.canonicalPath && sha256Of(twin) == e.twinSha &&
+                    !Files.isSameFile(twin.toPath(), held.toPath()) && sha256Of(twin) == e.twinSha &&
                     held.length() == e.size && sha256Of(held) == e.sha256
                 if (!safe) {
                     noCopy++
