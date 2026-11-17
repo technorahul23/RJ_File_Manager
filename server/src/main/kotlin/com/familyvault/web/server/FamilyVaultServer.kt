@@ -148,7 +148,9 @@ class ServerContext(
         // Watch folders: new made-up documents planned, applied only where allowed, as copies.
         familyvault.core.WatchChecks.all() +
         // Scheduled scan: the Windows task's conditions, made only with the owner's OK; a scan that moves nothing.
-        familyvault.core.ScheduleChecks.all()
+        familyvault.core.ScheduleChecks.all() +
+        // Disk map: made-up files of known sizes add up by folder and by kind.
+        familyvault.core.DiskMapChecks.all()
 
     companion object {
         fun appVersion(): String {
@@ -260,6 +262,7 @@ fun Application.familyVaultModule(ctx: ServerContext) {
         PhotoApi(ctx).install(this)
         WatchApi(ctx).install(this)
         ScheduleApi(ctx).install(this)
+        DiskMapApi(ctx).install(this)
         get("/api/{...}") {
             call.respond(HttpStatusCode.NotFound, ErrorDto("notFound"))
         }

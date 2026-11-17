@@ -93,6 +93,9 @@ class SortService(
     /** The junk finder (Prompt 8). It shares this service's folders and Holding area. */
     val junk: JunkFinder by lazy { JunkFinder(dataDir, ::box, settings, holding, holdingRootFor, busy = ::movingFiles) }
 
+    /** The disk map (Prompt 8): space by folder and kind of file in the folders to scan. In memory only. */
+    val diskMap: DiskMap by lazy { DiskMap(dataDir, settings, holdingRootFor) }
+
     /** Photo clean-up suggestions (Prompt 8): blurry, screenshots, forwarded WhatsApp pictures. */
     val photos: PhotoCleanup by lazy {
         PhotoCleanup(dataDir, ::box, settings, holding, holdingRootFor, imageLimit = { duplicates.settings.imageLimit }, busy = ::movingFiles)

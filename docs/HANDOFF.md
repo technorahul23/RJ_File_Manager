@@ -2,6 +2,117 @@
 
 Notes from one working session to the next. Newest first. Read `CLAUDE.md` first; it wins.
 
+## Prompt 8 (extra features): 4 of 8 done, the 5th half built, 17 Nov 2026
+
+**To continue:** open a session in this folder (add `..\family-vault`), say "Read
+docs/HANDOFF.md and carry on with Prompt 8 from the disk map". The working copy is on branch
+`extras/disk-map` (committed on this PC only, not pushed, no pull request).
+
+### Where it stands
+
+One branch and one pull request per feature, **stacked**: each is cut from the one before, and
+each pull request points at the one before. Merge order: 1 … 7, R1 fixes, 8 (screens), then
+9, 10, 11, 12, then the disk map.
+
+| # | Feature | Branch | PR | GitHub build |
+|---|---|---|---|---|
+| 1 | Junk finder | `extras/junk-finder` | 9 (→ `screens/prompt-7`) | green |
+| 2 | Photo clean-up | `extras/photo-cleanup` | 10 (→ 9) | green |
+| 3 | Watch folders | `extras/watch-folders` | 11 (→ 10) | green |
+| 4 | Scheduled scan | `extras/scheduled-scan` | 12 (→ 11) | running at handoff: check `gh run list` |
+| 5 | Disk map | `extras/disk-map` | none yet | not pushed |
+| 6–8 | Searchable copy, rename templates, export | not started | | |
+
+- Before each push, on this PC: `gradlew build proveOffline --offline -x :web:npmInstall`
+  passed (Android Studio's Java 21; see the "Building" notes under Prompt 4).
+- Auto-fix (the app's CI watcher) is on for PR 9 only.
+- **Reviews the owner should start** (CLAUDE.md: changes to deletion): PR 9 and PR 10 move files
+  into the Holding area. PR 12 adds a Windows task (only after the owner's OK).
+- **Not checked anywhere:** the new screens were type-checked and built, never clicked through
+  in a browser; no real-life files; no timing on thousands of files; the real Windows Task
+  Scheduler (tests use a stand-in; try "Set up…" once in the installed app).
+
+### What was built (all in `core/src/main/kotlin/familyvault/core/` unless said)
+
+| File | What it is |
+|---|---|
+| `FolderWalk.kt` | Shared read-only walk (links/junctions never followed, hidden folders skipped, online-only files left out). Used by every tool below. |
+| `JunkFinder.kt`, `JunkChecks.kt` | Empty folders, empty files, temp files (only when unchanged a day), broken files, wrong extensions. Own summary/token/undo; files to the Holding area with no twin (never sent to the Recycle Bin); empty folders removed only while still empty, Undo makes them again. |
+| `HeldRemoval.kt` | The shared "summary → one-time token → Holding area → undo" steps. Used by the photo tool; use it for later tools too. (The junk finder has its own copy of these steps, written first.) |
+| `PhotoCleanup.kt` (+ `PhotoSettings`), `PhotoChecks.kt` | Blurry (variance of the Laplacian at 800 px, owner limit 10–300, default 60), screenshots, forwarded WhatsApp pictures with a look-alike elsewhere (only these pre-ticked; the look-alike is the twin). |
+| `FolderWatch.kt` (+ `WatchSettings`), `WatchChecks.kt` | Looks every 60 s; "new" = no reading record with the same size and time; taken when unchanged between two looks and 5 s old; runs `SortService.runQuietly()`; per-folder auto-apply uses `apply(paths, copyOnly = true)`. |
+| `ScheduledScan.kt` (+ `SchTasks`), `ScheduleChecks.kt` | Task XML (daily, idle 10 min, mains only, least privilege), `schtasks` from `%SystemRoot%\System32`, made only with a token from `prepare`. `--scheduled-scan` in `app/Main.kt`; an open copy is asked through `scan.request` (`SingleInstance`). |
+| `DiskMap.kt`, `DiskMapChecks.kt` | **Half done:** see below. |
+| `Sorting.kt` | `junk`, `photos`, `watch`, `diskMap`, `runQuietly()`, `apply(copyOnly)`, `movingFiles()`. |
+| Server | `JunkRoutes.kt`, `PhotoRoutes.kt`, `WatchRoutes.kt`, `ScheduleRoutes.kt`, `DiskMapRoutes.kt` (each holds its DTOs). New Diagnostics lines registered in `FamilyVaultServer.kt`. |
+| Web | New page **Clean up** (`/cleanup`, `CleanupPage.tsx` with `JunkSection`, `PhotoSection`), Home card; `WatchFolders.tsx` and `ScheduleCard.tsx` in Settings › Folders. Words in `strings.ts` under "Prompt 8". |
+
+Diagnostics lines added (all counts only): junkFound, junkLeftAlone, junkRemoved, junkUndo,
+photoBlurry, photoScreenshots, photoWhatsApp, photoRemoveUndo, watchAdded, watchNotApplied,
+watchAutoApply, watchSettling, scheduleTask, scheduleNeedsOk, scheduledRun; on the disk map
+branch also diskMapTotals, diskMapTypes, diskMapSkips (no words in `strings.ts` yet).
+
+### Disk map: what is left (feature 5)
+
+Done and tested (`DiskMapTest`, 3 pass): `DiskMap` (space by folder and by kind: photos,
+videos, music, PDF, documents, archives, programs, other; kept **in memory only**, never written,
+because it holds paths), `DiskMapChecks`, routes `/api/diskmap/status`, `/node?path=`,
+`/build`, `/stop` (a path from the page is only looked up in the map in memory).
+
+To do:
+1. `web/src/pages/DiskMapSection.tsx` on the Clean up page: "Make the disk map", a trail of
+   folders back to the top (`trail`), a bar of space by kind, a **treemap of the child folders
+   as SVG** (squarified; rectangles drawn with `x/y/width/height` attributes and colours from
+   CSS classes such as `.t-PHOTOS`, because the Content Security Policy forbids inline styles),
+   click to go down; the same folders as a table for keyboard and screen readers.
+2. `api.ts` types, `strings.ts` words (page and `check_diskMap*`), `styles.css` colours (light
+   and dark).
+3. CHANGELOG "part 5" and a SPEC "As built" line. Full build, commit, push, PR against
+   `extras/scheduled-scan`.
+
+### Features 6–8: notes for the next session
+
+6. **Make searchable copy** (scanned PDFs: no text layer). New copy next to the original
+   (for example `<name> (searchable).pdf`, `_2` on clashes; never overwrite), original untouched
+   and checked by SHA-256. Needs word positions from Tesseract (today `TessEngine` returns text
+   only: add a word-box call), then invisible text (render mode 3) over each page with PDFBox.
+   Hindi needs a font that can encode Devanagari, embedded in the PDF: a font file must then be
+   bundled in the app (for example Noto Sans Devanagari, open licence; add it to
+   `THIRD_PARTY_NOTICES.md`). Diagnostics: a made-up scanned page gets a copy whose text layer
+   holds the words; the original is unchanged.
+7. **Rename templates.** Today the name is `<YYYY-MM-DD>_<Category>_<Issuer>.<ext>`, made in the
+   copied `Classifier`. Do not change copied code: apply the owner's pattern in `SortService`
+   where results are stored or planned. Tokens such as `{date} {year} {month} {head} {issuer}
+   {member} {original}`; never an account or ID number; `SaveJob.safeName`. Preview in Settings
+   on files from the plan before saving; only files not yet copied get the new name.
+8. **Export.** Summary report = counts only (sorting, duplicates, junk, photos, Holding area),
+   saved to a folder the owner picks with the folder window (as "In folder X" does).
+   **Ask the owner first about the duplicate-plan CSV:** CLAUDE.md rule 5 says file names and
+   paths never go into exported reports, but a duplicate plan is hardly useful without them
+   (the blueprint says "counts and paths only on the PC"). Options: paths in the CSV with a clear
+   warning on screen, or group numbers, sizes and % only.
+
+### Known gaps (to tell the owner)
+
+- Junk finder and photo clean-up: Undo is for the last removal only (each held file can still
+  be put back on the Holding page). Photo clean-up has no cache: each look reads every photo.
+- Blur limit 60 is a guess tuned on made-up pictures; real photos may need another value.
+- Watch folders run the normal find-and-sort for all folders to scan, not only the watched one.
+  Up to a minute late (plain looks, no Windows change events; works on USB and network drives).
+- A scheduled scan started while the app is closed shows only the tray icon and quits when done.
+
+### Things learned
+
+- **A trailing `{ … }` binds to the last parameter.** `DiskMap(…) { holding }` went to `now`;
+  `watchOpenRequests { … }` would have gone to a new last parameter. Add new parameters before
+  the last lambda, or use named arguments.
+- Kotlin test names in back-ticks may not contain `:`.
+- Made-up "photos" need grain on every pixel (`PhotoChecks.textured`); flat shapes look blurry.
+- The Git Bash heredoc-with-apostrophe problem bit again: write scripts and files with the
+  Write tool.
+- `HoldingArea.expire` sends a file to the Recycle Bin only with a twin; tools whose files have
+  no other copy (junk, blurry, screenshots) rely on that to keep them held.
+
 ## Prompt 7 (screens): built and checked by hand on this PC, 16 Nov 2026
 
 **To continue:** see "Still open". Branch `screens/prompt-7`, cut from `grouping/prompt-6`
