@@ -390,6 +390,26 @@ As built (Prompt 8):
   InteractiveToken, LeastPrivilege, 8 h limit. Only the installed app (a `.exe` other than
   java.exe) can make it. The scan = `runQuietly` (find, read, sort) + duplicate search; never an
   Apply or a removal.
+- **Disk map** (Clean up page). Sizes only, read-only, the same walk as above (folders to scan;
+  not the destination, Holding areas or app data; links never followed; hidden folders left out;
+  online-only files counted apart). Kinds by the name's ending: photos, videos, music, PDF,
+  documents, archives, programs, other. Treemap (squarified, SVG, colours by CSS class), a bar by
+  kind, and a table. Kept in memory only; a path from the page is only looked up in it.
+- **Make searchable copy** (Clean up page). For PDFs the reading job read with text recognition.
+  Each page with fewer than 20 words of text is drawn at 300 dpi and read (English; Hindi too
+  when English finds fewer than 20 sure words or Devanagari), and the words (score 50+) are laid
+  over it as invisible text in their boxes, the page's `/Rotate` taken into account. New file in a
+  folder the owner picks; `name (searchable).pdf`, never over a file; checked (page count, words
+  found) before it gets its name; the original's SHA-256 is checked before and after; password
+  PDFs refused. Font: this PC's Nirmala UI, else Mangal, else Arial (letters used embedded).
+- **Rename templates** (Settings › Folders and heads). Parts `{date}` `{year}` `{month}` `{head}`
+  (the last folder of the head) `{sender}` (digits removed) `{person}` `{name}` (the file's name,
+  runs of 5+ digits removed); typed text kept; 6+ digits typed in a row refused. Applied when
+  the plan is made, to filed files not copied yet whose name the owner did not type; photos
+  keeping their own names are left alone. Empty pattern = the copied Classifier's standard name.
+- **Export** (Settings). Summary (text) and duplicate plan (CSV, one row per group), counts only;
+  saved to a folder picked with the folder window, never over a file; words in
+  `server/src/main/resources/report-messages.properties`.
 
 ## 12. Later modules (not in version 1)
 
