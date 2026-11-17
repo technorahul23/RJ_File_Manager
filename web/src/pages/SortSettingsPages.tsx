@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { change, useLoad, type Head, type Lists, type Member, type Setup } from '../api';
 import { Destination, FolderList, TemplateChooser } from '../Folders';
 import { Link } from '../Link';
+import { WatchFolders } from '../WatchFolders';
 import { headText, reasonText, t, type StringKey } from '../strings';
 
 const UNSORTED = 'Other/Unsorted';
@@ -58,6 +59,7 @@ export function SettingsFoldersPage() {
       {cfg && (
         <>
           <FolderList kind="scan" title="scanTitle" hint="scanHint" empty="scanNone" setup={cfg} onChanged={reload} />
+          <WatchFolders />
           <Destination setup={cfg} onChanged={reload} />
           <FolderList kind="protected" title="protectedTitle" hint="protectedHint" empty="protectedNone" setup={cfg} onChanged={reload} />
           <div className="card">

@@ -4,6 +4,20 @@ Version numbers are `1.0.<GitHub run number>`.
 
 ## Unreleased
 
+### Added — watch folders (Prompt 8, part 3)
+- **Settings › Folders › Watch folders:** for each folder to scan, "Watch for new files" and,
+  per folder, "Apply rules for this folder automatically" (both off until the owner turns them
+  on). About every minute while the app is open, a watched folder is looked at; a file the
+  reading job has not read (or that changed) is new, also when it arrived while the app was
+  closed. It is taken only when unchanged between two looks and for 5 seconds, so a running
+  download or copy is left alone. Then the usual find → read → sort runs (files already read are
+  not read again) and the new files are in the plan in Review. Nothing is applied unless that
+  folder has "Apply automatically", and then only the new files the rules filed, and **always as
+  copies**, even when sorting is set to Move. "Look now" does one look at once.
+- Waits while reading, Apply or a removal is running.
+- Four Diagnostics lines: watchAdded, watchNotApplied, watchAutoApply, watchSettling.
+- Tests: `FolderWatchTest` (7).
+
 ### Added — photo clean-up suggestions (Prompt 8, part 2)
 - **Clean up › Photo clean-up:** suggests pictures forwarded on WhatsApp (`IMG-YYYYMMDD-WA…`)
   that look the same (at least the duplicate finder's picture limit, 90 % unless changed) as a

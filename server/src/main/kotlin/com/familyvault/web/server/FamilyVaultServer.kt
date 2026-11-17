@@ -59,7 +59,8 @@ class ServerContext(
 ) {
     val guard = LocalhostGuard(token, port)
 
-    private val sortingLazy = lazy { makeSorting(familyvault.core.AppContext(paths.root.toFile())) }
+    // The owner's own sorting; watched folders (Prompt 8) are looked at from the moment it exists.
+    private val sortingLazy = lazy { makeSorting(familyvault.core.AppContext(paths.root.toFile())).also { it.watch.start() } }
 
     @Volatile private var demoSorting: familyvault.core.SortService? = null
 
@@ -122,7 +123,9 @@ class ServerContext(
         // Extra tools (Prompt 8): the junk finder on made-up files.
         familyvault.core.JunkChecks.all() +
         // Photo clean-up: made-up blurry, screenshot and forwarded pictures.
-        familyvault.core.PhotoChecks.all()
+        familyvault.core.PhotoChecks.all() +
+        // Watch folders: new made-up documents planned, applied only where allowed, as copies.
+        familyvault.core.WatchChecks.all()
 
     companion object {
         fun appVersion(): String {
@@ -232,6 +235,7 @@ fun Application.familyVaultModule(ctx: ServerContext) {
         ScreenApi(ctx).install(this)
         JunkApi(ctx).install(this)
         PhotoApi(ctx).install(this)
+        WatchApi(ctx).install(this)
         get("/api/{...}") {
             call.respond(HttpStatusCode.NotFound, ErrorDto("notFound"))
         }

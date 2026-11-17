@@ -509,7 +509,7 @@ class SortService(
      * copy; in Move mode each original then goes to the Holding area. Runs only when the owner
      * pressed Apply. One journal entry for the whole run.
      */
-    fun apply(paths: Set<String>? = null, isStopped: () -> Boolean = { false }): Applied {
+    fun apply(paths: Set<String>? = null, copyOnly: Boolean = false, isStopped: () -> Boolean = { false }): Applied {
         precheck()?.let { return Applied(it).also { a -> lastApplied = a } }
         if (!working.compareAndSet(false, true)) return Applied(RUNNING).also { lastApplied = it }
         try {
@@ -519,7 +519,8 @@ class SortService(
             val ready = plan().filter { it.state == RowState.READY && (paths == null || it.path in paths) }
             if (ready.isEmpty()) return Applied("").also { lastApplied = it }
             val targets = ready.map { it.path to it.key }.toSet()
-            val mode = settings.mode
+            // Watched folders' "Apply automatically" always copies (Prompt 8): the original stays.
+            val mode = if (copyOnly) SortSettings.Mode.COPY else settings.mode
             val runId = UUID.randomUUID().toString()
             val startedAt = System.currentTimeMillis()
             val start = JSONObject().put("type", "start").put("run", runId).put("mode", mode.name).put("root", root.path).put("at", startedAt)
@@ -1032,6 +1033,41 @@ class SortService(
         return ""
     }
 
+    /** Find, read and sort for the watched folders (Prompt 8), in this thread. False when it could not run or did not finish. */
+    private fun runForWatch(): Boolean {
+        if (settings.scanFolders.isEmpty() || working.get()) return false
+        if (!finding.compareAndSet(false, true)) return false
+        stopRequested = false
+        problem = ""
+        found = 0
+        try {
+            phase = findReadSort()
+        } catch (e: Throwable) {
+            problem = SafeText.of(e)
+            phase = Phase.FAILED
+        } finally {
+            finding.set(false)
+        }
+        return phase == Phase.DONE
+    }
+
+    /** Watch folders (Prompt 8). [FolderWatch.start] is called by the app; tests call [FolderWatch.look]. */
+    val watch: FolderWatch by lazy {
+        FolderWatch(
+            WatchSettings(SealedJson(secret("watch-settings.bin"), box(WatchSettings.KEY_ALIAS))),
+            scanFolders = { settings.scanFolders },
+            skip = {
+                val roots = settings.scanFolders.map { File(it) }
+                FolderWalk.skipSet(dataDir, roots, holdingRootFor, listOfNotNull(settings.destination?.let { File(it) }))
+            },
+            known = { readRecords().mapValues { it.value.size to it.value.modified } },
+            busy = { if (isFinding) READING else movingFiles() },
+            runSort = ::runForWatch,
+            autoApply = { paths -> apply(paths, copyOnly = true).copied },
+            readyAmong = { paths -> plan().filter { it.state == RowState.READY && it.path in paths }.map { it.path }.toSet() }
+        )
+    }
+
     /** Stops at the next page; "Find and sort my files" carries on from there. */
     fun stop() {
         stopRequested = true
@@ -1141,6 +1177,7 @@ class SortService(
 
     override fun close() {
         stop()
+        watch.close()
         if (searchLazy.isInitialized()) searchLazy.value.close()
         if (duplicatesLazy.isInitialized()) duplicatesLazy.value.close()
         watchdog.close()

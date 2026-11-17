@@ -376,6 +376,13 @@ As built (Prompt 8):
   same shape within 3 %) in the folders to scan or the destination; the copy that stays is a
   non-WhatsApp one if any, then the most pixels. Only those are pre-ticked; each notes its
   look-alike as the twin for the Recycle Bin rule. No cache: every look reads every photo again.
+- **Watch folders** (Settings › Folders). Per folder to scan: watched or not, and "Apply rules
+  automatically" (only while watched). Looked at every 60 seconds while the app runs (no Windows
+  file-change events: plain looks also work on USB and network drives). New = no reading record
+  with the same size and time. Settled = same size and time at two looks and 5 s old. The run is
+  the normal "Find and sort" for all folders to scan. "Apply automatically" applies only the new
+  files of that folder that are ready, as copies (Apply's copy-only switch), in one journal run
+  that "Undo last run" can undo.
 
 ## 12. Later modules (not in version 1)
 

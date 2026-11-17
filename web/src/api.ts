@@ -533,6 +533,20 @@ export interface PhotoList {
   pages: number;
 }
 
+export interface WatchState {
+  folders: { path: string; watched: boolean; autoApply: boolean }[];
+  lastLookAt: number;
+  waiting: number;
+  lastAdded: number;
+  lastAddedAt: number;
+  lastApplied: number;
+  appliedSinceStart: number;
+  held: string;
+  moveMode: boolean;
+  everySeconds: number;
+  looking: boolean;
+}
+
 export interface DemoState {
   on: boolean;
   phase: string;
