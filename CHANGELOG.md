@@ -4,6 +4,23 @@ Version numbers are `1.0.<GitHub run number>`.
 
 ## Unreleased
 
+### Added — photo clean-up suggestions (Prompt 8, part 2)
+- **Clean up › Photo clean-up:** suggests pictures forwarded on WhatsApp (`IMG-YYYYMMDD-WA…`)
+  that look the same (at least the duplicate finder's picture limit, 90 % unless changed) as a
+  photo kept elsewhere in the chosen folders or among the sorted files; blurry photos (variance
+  of the Laplacian of the photo at 800 px, below a limit the owner sets, 60 to start, 10 to 300);
+  and screenshots (name "Screenshot…" / "Screen Shot…", or a folder called Screenshots). "Show"
+  previews a photo in memory.
+- Only the forwarded copies are ticked beforehand, because the other copy stays. Same removal as
+  the junk finder: a summary, a one-time token, the Holding area, Undo. A forwarded copy notes
+  its original as its "twin", so after 30 days it may go to the Recycle Bin, but only while the
+  original is still there unchanged; blurry photos and screenshots stay held. Protected folders:
+  listed, never removed. Two forwarded copies of each other: the better one stays and is not
+  listed.
+- `HeldRemoval`: the summary / token / Holding area / undo steps, shared by later tools.
+- Four Diagnostics lines: photoBlurry, photoScreenshots, photoWhatsApp, photoRemoveUndo.
+- Tests: `PhotoCleanupTest` (6), `PhotoApiTest`.
+
 ### Added — junk finder (Prompt 8, part 1)
 - **Clean up › Junk finder** (new "Clean up" page and Home card): finds empty folders, empty
   (0-byte) files, temporary files (`~$…` from Word and Excel, `.tmp`, unfinished `.crdownload`

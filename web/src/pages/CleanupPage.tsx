@@ -1,5 +1,6 @@
 import { t } from '../strings';
 import { JunkSection } from './JunkSection';
+import { PhotoSection } from './PhotoSection';
 
 /** "Clean up": tools that find files you may not need. Each shows a list first; nothing moves until you confirm. */
 export function CleanupPage() {
@@ -8,6 +9,7 @@ export function CleanupPage() {
       <h1>{t('cleanupTitle')}</h1>
       <p className="lead">{t('cleanupIntro')}</p>
       <JunkSection />
+      <PhotoSection />
     </section>
   );
 }

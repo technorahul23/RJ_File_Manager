@@ -93,6 +93,11 @@ class SortService(
     /** The junk finder (Prompt 8). It shares this service's folders and Holding area. */
     val junk: JunkFinder by lazy { JunkFinder(dataDir, ::box, settings, holding, holdingRootFor, busy = ::movingFiles) }
 
+    /** Photo clean-up suggestions (Prompt 8): blurry, screenshots, forwarded WhatsApp pictures. */
+    val photos: PhotoCleanup by lazy {
+        PhotoCleanup(dataDir, ::box, settings, holding, holdingRootFor, imageLimit = { duplicates.settings.imageLimit }, busy = ::movingFiles)
+    }
+
     private val searchLazy = lazy {
         SearchIndex(File(dataDir, "search/index.db"), SealedJson(secret("search-secret.bin"), box(SearchIndex.KEY_ALIAS)))
     }

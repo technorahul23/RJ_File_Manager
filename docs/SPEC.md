@@ -369,6 +369,13 @@ As built (Prompt 8):
   empty files, temp files. Removing: summary + one-time token; files to the Holding area with no
   "twin", so they stay held until put back (never sent on to the Recycle Bin by the app); an
   empty folder is removed only while nothing but empty folders is inside, and Undo makes it again.
+- **Photo clean-up** (Clean up page). Blurry = variance of the Laplacian of the grey photo made
+  800 px on its long side, below the owner's limit (default 60, 10 to 300); pictures under 400 px
+  on their short side are not judged. Screenshots by name or a "Screenshots" folder. Forwarded
+  WhatsApp pictures: the name, plus a look-alike (dHash and pHash, at the duplicate picture limit,
+  same shape within 3 %) in the folders to scan or the destination; the copy that stays is a
+  non-WhatsApp one if any, then the most pixels. Only those are pre-ticked; each notes its
+  look-alike as the twin for the Recycle Bin rule. No cache: every look reads every photo again.
 
 ## 12. Later modules (not in version 1)
 

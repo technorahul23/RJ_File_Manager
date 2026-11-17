@@ -120,7 +120,9 @@ class ServerContext(
         // The screens (Prompt 7): the encrypted search index, previews and the demo files.
         familyvault.core.ScreenChecks.all() +
         // Extra tools (Prompt 8): the junk finder on made-up files.
-        familyvault.core.JunkChecks.all()
+        familyvault.core.JunkChecks.all() +
+        // Photo clean-up: made-up blurry, screenshot and forwarded pictures.
+        familyvault.core.PhotoChecks.all()
 
     companion object {
         fun appVersion(): String {
@@ -229,6 +231,7 @@ fun Application.familyVaultModule(ctx: ServerContext) {
         GroupApi(ctx).install(this)
         ScreenApi(ctx).install(this)
         JunkApi(ctx).install(this)
+        PhotoApi(ctx).install(this)
         get("/api/{...}") {
             call.respond(HttpStatusCode.NotFound, ErrorDto("notFound"))
         }

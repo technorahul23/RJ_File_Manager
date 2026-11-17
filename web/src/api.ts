@@ -487,6 +487,52 @@ export interface JunkSummary {
   keptDays: number;
 }
 
+export interface PhotoStatus {
+  phase: string;
+  running: boolean;
+  removing: boolean;
+  done: number;
+  total: number;
+  problem: string;
+  counts: {
+    blurry: number;
+    screenshots: number;
+    whatsApp: number;
+    bytes: number;
+    ticked: number;
+    tickedBytes: number;
+    pictures: number;
+    finishedAt: number;
+    removed: number;
+    removedBytes: number;
+  };
+  blurLimit: number;
+  minBlur: number;
+  maxBlur: number;
+  lastRemoval: { at: number; files: number; folders: number; bytes: number } | null;
+}
+
+export interface PhotoItem {
+  path: string;
+  name: string;
+  folder: string;
+  kind: 'BLURRY' | 'SCREENSHOT' | 'WHATSAPP';
+  size: number;
+  modified: number;
+  score: number;
+  twinName: string | null;
+  twinFolder: string | null;
+  protected: boolean;
+  ticked: boolean;
+}
+
+export interface PhotoList {
+  items: PhotoItem[];
+  total: number;
+  page: number;
+  pages: number;
+}
+
 export interface DemoState {
   on: boolean;
   phase: string;
