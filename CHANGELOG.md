@@ -4,6 +4,24 @@ Version numbers are `1.0.<GitHub run number>`.
 
 ## Unreleased
 
+### Added — make searchable copy (Prompt 8, part 6)
+- **Clean up › Make scanned PDFs searchable:** lists the PDFs the reading job had to read with
+  text recognition (scans). Tick some, press "Make searchable copies…", pick a folder with the
+  folder window (no folder is assumed). Each copy is a **new** PDF, `name (searchable).pdf`,
+  that looks the same, with the words laid over each scanned page as invisible text, so
+  Windows search, "Find" and copy-and-paste work. Pages that already had text are left as they
+  are; turned pages are handled. English, and Hindi where the page has it (Tesseract's own rule).
+- The original is only read: checked by SHA-256 before and after. A copy is written under a
+  temporary name, opened again and checked (all pages there, the words found) and only then
+  named; an existing file is never written over (`… (searchable) 2.pdf`). Password PDFs are
+  refused. Copies cannot go into the app's data or a Holding folder.
+- The text layer's font is taken from this PC's own Windows fonts (Nirmala UI for Hindi and
+  English, else Mangal or Arial; only the letters used are embedded). Nothing is downloaded.
+- `OcrEngine.words`: Tesseract's word boxes (`TessEngine`).
+- Three Diagnostics lines: searchableWords, searchableOriginal, searchableNoOverwrite (real text
+  recognition on a made-up scanned page).
+- Tests: `SearchableCopiesTest`.
+
 ### Added — disk map (Prompt 8, part 5)
 - **Clean up › Disk map:** how much space each folder and each kind of file (photos, videos,
   music, PDF, documents, zip and archives, programs, other) takes in the folders to scan. A

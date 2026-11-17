@@ -150,7 +150,9 @@ class ServerContext(
         // Scheduled scan: the Windows task's conditions, made only with the owner's OK; a scan that moves nothing.
         familyvault.core.ScheduleChecks.all() +
         // Disk map: made-up files of known sizes add up by folder and by kind.
-        familyvault.core.DiskMapChecks.all()
+        familyvault.core.DiskMapChecks.all() +
+        // Searchable copies: a made-up scanned page gets a copy with a text layer; the original stays.
+        familyvault.core.SearchableChecks.all(paths.root.resolve("tessdata").toFile())
 
     companion object {
         fun appVersion(): String {
@@ -263,6 +265,7 @@ fun Application.familyVaultModule(ctx: ServerContext) {
         WatchApi(ctx).install(this)
         ScheduleApi(ctx).install(this)
         DiskMapApi(ctx).install(this)
+        SearchableApi(ctx).install(this)
         get("/api/{...}") {
             call.respond(HttpStatusCode.NotFound, ErrorDto("notFound"))
         }

@@ -604,6 +604,33 @@ export interface DiskMapNode {
   moreBytes: number;
 }
 
+export interface SearchableStatus {
+  running: boolean;
+  done: number;
+  total: number;
+  pages: number;
+  made: number;
+  refused: Record<string, number>;
+  finishedAt: number;
+}
+
+export interface SearchableRow {
+  path: string;
+  name: string;
+  folder: string;
+  size: number;
+  pages: number;
+  scannedPages: number;
+  copy: string | null;
+}
+
+export interface SearchableList {
+  rows: SearchableRow[];
+  total: number;
+  page: number;
+  pages: number;
+}
+
 export interface DemoState {
   on: boolean;
   phase: string;

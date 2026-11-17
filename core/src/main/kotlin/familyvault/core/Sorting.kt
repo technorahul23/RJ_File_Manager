@@ -93,6 +93,18 @@ class SortService(
     /** The junk finder (Prompt 8). It shares this service's folders and Holding area. */
     val junk: JunkFinder by lazy { JunkFinder(dataDir, ::box, settings, holding, holdingRootFor, busy = ::movingFiles) }
 
+    /**
+     * "Make searchable copy" (Prompt 8): new copies of scanned PDFs with a text layer, in a folder
+     * the owner picks (never the app's data or a Holding folder). The originals are only read.
+     */
+    val searchable: SearchableCopies by lazy {
+        SearchableCopies(
+            dataDir, ::box, settings, { readRecords() },
+            words = { image, language -> readerLazy.value.ocr.words(image, language) },
+            forbidden = { f -> SaveJob.isInside(f, dataDir) || holdingRootFor(f)?.let { SaveJob.isInside(f, it) } == true }
+        )
+    }
+
     /** The disk map (Prompt 8): space by folder and kind of file in the folders to scan. In memory only. */
     val diskMap: DiskMap by lazy { DiskMap(dataDir, settings, holdingRootFor) }
 

@@ -14,6 +14,7 @@ import java.awt.image.BufferedImage
 import java.io.Closeable
 import java.io.File
 import java.nio.ByteBuffer
+import java.nio.IntBuffer
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedDeque
 
@@ -31,6 +32,10 @@ class OcrText(val text: String, val words: Int, val trusted: Boolean = true) {
 /** One text recogniser. [language] is a Tesseract language name: "eng", or "hin+eng". */
 interface OcrEngine : Closeable {
     fun read(image: BufferedImage, language: String): OcrText
+
+    /** Each word read and its box on the picture (Prompt 8: searchable copies). None when this engine cannot tell. */
+    fun words(image: BufferedImage, language: String): List<OcrWord> = emptyList()
+
     override fun close() {}
 }
 
@@ -66,6 +71,9 @@ class Ocr(private val engine: OcrEngine, val lane: HeavyLane? = null) : Closeabl
     fun english(image: BufferedImage): Result = result(engine.read(image, ENGLISH), hindi = false)
 
     fun hindi(image: BufferedImage): Result = result(engine.read(image, HINDI), hindi = true)
+
+    /** Each word and its box, for a searchable copy (Prompt 8). In the heavy lane, like every read. */
+    fun words(image: BufferedImage, language: String): List<OcrWord> = heavy { engine.words(image, language) }
 
     /** How many languages have read a picture so far, for Diagnostics. */
     val languagesUsed: Int get() = (engine as? TessEngine)?.languagesUsed() ?: 0
@@ -170,6 +178,50 @@ class TessEngine(private val dataDir: File) : OcrEngine {
         pool.offerFirst(handle)
         loaded += language
         return result
+    }
+
+    override fun words(image: BufferedImage, language: String): List<OcrWord> {
+        val pool = idle.computeIfAbsent(language) { ConcurrentLinkedDeque() }
+        val handle = pool.pollFirst() ?: open(language)
+        val result = try {
+            boxes(handle, image)
+        } catch (e: Throwable) {
+            runCatching { api.TessBaseAPIEnd(handle) }
+            runCatching { api.TessBaseAPIDelete(handle) }
+            throw e
+        }
+        api.TessBaseAPIClear(handle)
+        pool.offerFirst(handle)
+        loaded += language
+        return result
+    }
+
+    /** Every word with its box in the picture's pixels and Tesseract's score for it. */
+    private fun boxes(handle: ITessAPI.TessBaseAPI, image: BufferedImage): List<OcrWord> {
+        api.TessBaseAPISetImage(handle, grey(image), image.width, image.height, 1, image.width)
+        api.TessBaseAPISetSourceResolution(handle, 300)
+        if (api.TessBaseAPIRecognize(handle, null) != 0) return emptyList()
+        val out = mutableListOf<OcrWord>()
+        val results = api.TessBaseAPIGetIterator(handle) ?: return out
+        try {
+            val pages = api.TessResultIteratorGetPageIterator(results)
+            api.TessPageIteratorBegin(pages)
+            val left = IntBuffer.allocate(1)
+            val top = IntBuffer.allocate(1)
+            val right = IntBuffer.allocate(1)
+            val bottom = IntBuffer.allocate(1)
+            do {
+                val word = api.TessResultIteratorGetUTF8Text(results, WORD) ?: continue
+                val text = word.getString(0, "UTF-8")
+                api.TessDeleteText(word)
+                if (text.isBlank()) continue
+                if (api.TessPageIteratorBoundingBox(pages, WORD, left, top, right, bottom) == 0) continue
+                out += OcrWord(text.trim(), left.get(0), top.get(0), right.get(0), bottom.get(0), api.TessResultIteratorConfidence(results, WORD))
+            } while (api.TessPageIteratorNext(pages, WORD) == 1)
+        } finally {
+            api.TessResultIteratorDelete(results)
+        }
+        return out
     }
 
     private fun open(language: String): ITessAPI.TessBaseAPI {
