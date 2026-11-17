@@ -569,6 +569,41 @@ export interface SchedulePlan {
   refused: string;
 }
 
+export interface DiskMapStatus {
+  phase: string;
+  running: boolean;
+  counted: number;
+  ready: boolean;
+  finishedAt: number;
+  onlineOnly: number;
+  folders: number;
+  problem: string;
+  typeNames: string[];
+}
+
+export interface DiskMapChild {
+  path: string;
+  name: string;
+  bytes: number;
+  files: number;
+  types: number[];
+  hasChildren: boolean;
+}
+
+export interface DiskMapNode {
+  path: string;
+  name: string;
+  trail: DiskMapChild[];
+  bytes: number;
+  files: number;
+  types: number[];
+  ownBytes: number;
+  ownFiles: number;
+  children: DiskMapChild[];
+  moreFolders: number;
+  moreBytes: number;
+}
+
 export interface DemoState {
   on: boolean;
   phase: string;

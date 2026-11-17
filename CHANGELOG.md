@@ -4,6 +4,19 @@ Version numbers are `1.0.<GitHub run number>`.
 
 ## Unreleased
 
+### Added — disk map (Prompt 8, part 5)
+- **Clean up › Disk map:** how much space each folder and each kind of file (photos, videos,
+  music, PDF, documents, zip and archives, programs, other) takes in the folders to scan. A
+  treemap (boxes sized by space, coloured by the kind that takes most), a bar of space by kind,
+  and the same folders as a table; click a folder to look inside, a trail of buttons to go back.
+  Files directly in a folder and the smallest folders (after the biggest 60) are one box each.
+- Read only: sizes only, no file is opened. Links and junctions are not followed; hidden
+  folders, the sorted files' folder, the Holding areas and the app's data are left out; files a
+  cloud folder keeps online only are counted apart. The map holds folder paths, so it is kept in
+  memory only and never saved.
+- Three Diagnostics lines: diskMapTotals, diskMapTypes, diskMapSkips.
+- Tests: `DiskMapTest` (3), `DiskMapApiTest`.
+
 ### Added — scheduled scan (Prompt 8, part 4)
 - **Settings › Folders › Scan every day:** choose an hour, press "Set up…", read exactly what
   will be added, then "Yes, add the task". Only then is one task, "Family Vault\Daily scan",

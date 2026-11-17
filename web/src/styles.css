@@ -699,3 +699,66 @@ table.data tr.expanded td {
     max-width: 1480px;
   }
 }
+
+/* Disk map (Prompt 8). SVG boxes: colours by kind of file; no inline styles (the Content Security Policy). */
+.disk-map,
+.disk-bar {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 8px 0;
+  border-radius: 6px;
+}
+.disk-bar {
+  height: 24px;
+}
+.dm {
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+.dm.t-PHOTOS { fill: #2f6fb0; }
+.dm.t-VIDEOS { fill: #7b45ad; }
+.dm.t-MUSIC { fill: #b03c6c; }
+.dm.t-PDF { fill: #b3322a; }
+.dm.t-DOCUMENTS { fill: #24774f; }
+.dm.t-ARCHIVES { fill: #8f5a12; }
+.dm.t-PROGRAMS { fill: #4c5b6a; }
+.dm.t-OTHER { fill: #5f6b6c; }
+.dm.t-OWN { fill: #8a9496; }
+.dm-label {
+  fill: #ffffff;
+  font-size: 18px;
+  font-weight: 600;
+  pointer-events: none;
+}
+.dm-label.small {
+  font-size: 15px;
+  font-weight: 400;
+}
+.dm-tile.open {
+  cursor: pointer;
+}
+.dm-tile.open:hover .dm,
+.dm-tile.open:focus .dm {
+  opacity: 0.85;
+}
+.dm-tile:focus {
+  outline: none;
+}
+.dm-tile.open:focus .dm {
+  stroke: var(--focus);
+  stroke-width: 5;
+}
+.disk-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  list-style: none;
+  padding: 0;
+  margin: 4px 0 8px;
+}
+.disk-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
