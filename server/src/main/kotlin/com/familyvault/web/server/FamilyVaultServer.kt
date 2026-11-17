@@ -152,7 +152,9 @@ class ServerContext(
         // Disk map: made-up files of known sizes add up by folder and by kind.
         familyvault.core.DiskMapChecks.all() +
         // Searchable copies: a made-up scanned page gets a copy with a text layer; the original stays.
-        familyvault.core.SearchableChecks.all(paths.root.resolve("tessdata").toFile())
+        familyvault.core.SearchableChecks.all(paths.root.resolve("tessdata").toFile()) +
+        // Rename templates: made-up documents get the pattern's names, never a long number, copies keep theirs.
+        familyvault.core.RenameChecks.all()
 
     companion object {
         fun appVersion(): String {
@@ -266,6 +268,7 @@ fun Application.familyVaultModule(ctx: ServerContext) {
         ScheduleApi(ctx).install(this)
         DiskMapApi(ctx).install(this)
         SearchableApi(ctx).install(this)
+        RenameApi(ctx).install(this)
         get("/api/{...}") {
             call.respond(HttpStatusCode.NotFound, ErrorDto("notFound"))
         }

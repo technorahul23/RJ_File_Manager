@@ -342,8 +342,66 @@ class SortService(
         val grouped: Int = 0
     )
 
+    // ---------------------------------------------------------------- rename templates (Prompt 8)
+
+    /**
+     * The name [r]'s copy gets under [pattern] (empty: the standard name the copied Classifier
+     * makes), or null when its name is not the pattern's to give: a name the owner typed, a photo
+     * keeping its own name, or a file that is not filed.
+     */
+    private fun nameUnder(pattern: String, r: Classifier.Result, names: Map<String, String>): String? {
+        if (!r.filed || r.ownerNamed || r.fileName == null || r.folder == null || r.category == null) return null
+        if (pattern.isEmpty()) {
+            val c = lists.catalog().byLabel(r.category) ?: return null
+            return Classifier.fileNameOf(c, r.issuerShort, r.date, r.path)
+        }
+        return NamePattern.nameFor(pattern, r, r.memberIds.mapNotNull { names[it] })
+    }
+
+    /**
+     * Gives every filed file that is not copied yet the name the owner's pattern says. Files
+     * already copied keep their names (their copies are not renamed). Returns how many changed.
+     */
+    fun applyNamePattern(): Int {
+        val pattern = settings.namePattern
+        val names = members.all().associate { it.id to it.name }
+        val copied = handledKeys()
+        var changed = 0
+        for (r in latestResults().values.toList()) {
+            if ((r.path to r.key) in copied) continue
+            val name = nameUnder(pattern, r, names) ?: continue
+            if (name == r.fileName) continue
+            val renamed = Classifier.Result(
+                r.path, r.key, r.settled, r.memberIds, r.memberBy, r.category, r.issuer, r.issuerShort, r.date, r.amount,
+                r.score, r.positives, r.negatives, r.folder, name, false, r.rule
+            )
+            if (store(renamed)) changed++
+        }
+        return changed
+    }
+
+    /** One line of the rename preview: the name now, the name under the new pattern. For the screen only. */
+    class NameRow(val path: String, val now: String, val next: String, val copied: Boolean, val ownerNamed: Boolean)
+
+    /** What [pattern] would do to the names of up to [max] files of the plan (not copied first). Changes nothing. */
+    fun namePreview(pattern: String, max: Int = 12): Pair<NamePattern.Problem?, List<NameRow>> {
+        val p = pattern.trim().let { if (it == NamePattern.DEFAULT) "" else it }
+        if (p.isNotEmpty()) NamePattern.check(p)?.let { return it to emptyList() }
+        val names = members.all().associate { it.id to it.name }
+        val rows = plan().filter { (it.state == RowState.READY || it.state == RowState.DONE) && it.result != null }
+            .sortedBy { if (it.state == RowState.READY) 0 else 1 }.take(max)
+        return null to rows.map { row ->
+            val r = row.result!!
+            val copied = row.state == RowState.DONE
+            val now = if (copied) File(row.to.orEmpty()).name else r.fileName.orEmpty()
+            NameRow(row.path, now, if (copied || r.ownerNamed) now else nameUnder(p, r, names) ?: now, copied, r.ownerNamed)
+        }
+    }
+
     /** The plan: every file that was read, with where it would go or why it waits. */
     fun plan(): List<Row> {
+        // Rename templates (Prompt 8): files not copied yet carry the name the owner's pattern gives.
+        applyNamePattern()
         val root = settings.destination?.let { File(it) }
         val reads = readRecords()
         val byDoc = savedRecords().groupBy { it.path to it.key }

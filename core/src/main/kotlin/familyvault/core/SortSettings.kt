@@ -31,6 +31,19 @@ class SortSettings(private val store: SealedJson) {
     /** Copy unless the owner chose Move (owner decision of 15 Nov 2026). */
     val mode: Mode get() = runCatching { Mode.valueOf(store.load()?.optString(MODE).orEmpty()) }.getOrDefault(Mode.COPY)
 
+    /**
+     * The owner's pattern for the names of sorted copies (Prompt 8, [NamePattern]); empty for the
+     * standard names `<date>_<head>_<sender>`.
+     */
+    val namePattern: String get() = store.load()?.optString(NAME_PATTERN).orEmpty()
+
+    /** Saves [pattern] (empty: back to the standard names). A pattern that cannot be used is refused. */
+    fun setNamePattern(pattern: String): Boolean {
+        val p = pattern.trim()
+        if (p.isNotEmpty() && NamePattern.check(p) != null) return false
+        return edit { it.put(NAME_PATTERN, if (p == NamePattern.DEFAULT) "" else p) }
+    }
+
     /** The chosen folder template's id, or empty before the owner chose one. */
     val template: String get() = store.load()?.optString(TEMPLATE).orEmpty()
 
@@ -105,6 +118,7 @@ class SortSettings(private val store: SealedJson) {
         private const val DESTINATION = "destination"
         private const val MODE = "mode"
         private const val TEMPLATE = "template"
+        private const val NAME_PATTERN = "namePattern"
         const val KEY_ALIAS = "fv_sort_settings"
     }
 }

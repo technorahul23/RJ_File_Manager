@@ -4,6 +4,7 @@ import { Destination, FolderList, TemplateChooser } from '../Folders';
 import { Link } from '../Link';
 import { WatchFolders } from '../WatchFolders';
 import { ScheduleCard } from '../ScheduleCard';
+import { RenameCard } from '../RenameCard';
 import { headText, reasonText, t, type StringKey } from '../strings';
 
 const UNSORTED = 'Other/Unsorted';
@@ -178,6 +179,8 @@ export function SettingsHeadsPage() {
           }}
         />
       )}
+
+      <RenameCard />
 
       <div className="card">
         <h2>{t('headAddTitle')}</h2>

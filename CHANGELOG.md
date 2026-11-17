@@ -4,6 +4,22 @@ Version numbers are `1.0.<GitHub run number>`.
 
 ## Unreleased
 
+### Added — rename templates (Prompt 8, part 7)
+- **Settings › Folders and heads › Names of sorted files:** the owner writes the pattern for the
+  names of sorted copies with parts in curly brackets: `{date}`, `{year}`, `{month}`, `{head}`,
+  `{sender}`, `{person}`, `{name}` (the file's own name); other text is kept as typed. A preview
+  shows "name now → new name" on files from the plan as the owner types; nothing changes until
+  "Save this pattern". "Back to the standard names" returns to `<date>_<head>_<sender>`.
+- Only files not copied yet get the new name; files already copied, names the owner typed in
+  Review, and photos that keep their own names are left as they are.
+- **Never an account or ID number in a name:** a pattern with 6 or more digits typed in a row is
+  refused, the sender loses its digits, the file's own name loses runs of 5 or more digits.
+  Characters Windows refuses are refused too.
+- The copied `Classifier` is unchanged: the pattern is applied by `SortService` when the plan is
+  made (`applyNamePattern`), and the standard names still come from the copied code.
+- Three Diagnostics lines: renamePattern, renameNoNumbers, renameKeepsCopied.
+- Tests: `NamePatternTest`, `RenameApiTest`.
+
 ### Added — make searchable copy (Prompt 8, part 6)
 - **Clean up › Make scanned PDFs searchable:** lists the PDFs the reading job had to read with
   text recognition (scans). Tick some, press "Make searchable copies…", pick a folder with the

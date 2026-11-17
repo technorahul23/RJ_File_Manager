@@ -631,6 +631,17 @@ export interface SearchableList {
   pages: number;
 }
 
+export interface RenameState {
+  pattern: string;
+  standard: string;
+  parts: string[];
+}
+
+export interface RenamePreview {
+  problem: string;
+  rows: { path: string; now: string; next: string; copied: boolean; owner: boolean }[];
+}
+
 export interface DemoState {
   on: boolean;
   phase: string;
