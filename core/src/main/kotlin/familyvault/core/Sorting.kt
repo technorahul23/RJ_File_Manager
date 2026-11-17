@@ -1033,8 +1033,11 @@ class SortService(
         return ""
     }
 
-    /** Find, read and sort for the watched folders (Prompt 8), in this thread. False when it could not run or did not finish. */
-    private fun runForWatch(): Boolean {
+    /**
+     * Find, read and sort in this thread, for the watched folders and the scheduled scan
+     * (Prompt 8). False when it could not run (other work is running) or did not finish.
+     */
+    fun runQuietly(): Boolean {
         if (settings.scanFolders.isEmpty() || working.get()) return false
         if (!finding.compareAndSet(false, true)) return false
         stopRequested = false
@@ -1062,7 +1065,7 @@ class SortService(
             },
             known = { readRecords().mapValues { it.value.size to it.value.modified } },
             busy = { if (isFinding) READING else movingFiles() },
-            runSort = ::runForWatch,
+            runSort = ::runQuietly,
             autoApply = { paths -> apply(paths, copyOnly = true).copied },
             readyAmong = { paths -> plan().filter { it.state == RowState.READY && it.path in paths }.map { it.path }.toSet() }
         )

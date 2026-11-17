@@ -24,6 +24,9 @@ class AppPaths(val root: Path) {
     /** A second start of the app creates this file; the running app then opens the browser. */
     val openRequestFile: Path = root.resolve(OPEN_REQUEST_NAME)
 
+    /** Windows' daily task started the app while it was open: the running app then does the scan (Prompt 8). */
+    val scanRequestFile: Path = root.resolve(SCAN_REQUEST_NAME)
+
     val folders: List<Path> get() = listOf(root, settings, database, logs, holdingIndex)
 
     /** Creates any missing folder and an empty settings file. Never deletes anything. */
@@ -40,6 +43,7 @@ class AppPaths(val root: Path) {
     companion object {
         const val FOLDER_NAME = "FamilyVaultWeb"
         const val OPEN_REQUEST_NAME = "open.request"
+        const val SCAN_REQUEST_NAME = "scan.request"
 
         /** Override for tests and the packaged self-test: -Dfv.dataDir=<folder>. */
         const val OVERRIDE_PROPERTY = "fv.dataDir"

@@ -22,7 +22,7 @@ class AppRuntime private constructor(
     /** The address the browser opens. It holds the token; never log or save it. */
     fun browserAddress(path: String = "/"): String = "http://127.0.0.1:$port$path?t=${token.reveal()}"
 
-    fun watchOpenRequests(onRequest: () -> Unit) = instance.watchOpenRequests(onRequest)
+    fun watchOpenRequests(onScan: () -> Unit = {}, onRequest: () -> Unit) = instance.watchOpenRequests(onScan, onRequest)
 
     override fun close() {
         server.stop()
@@ -37,11 +37,12 @@ class AppRuntime private constructor(
 
     companion object {
         /** [pickFolder]: the "Select folder" dialog, or null when no window can be shown. */
-        fun start(paths: AppPaths = AppPaths.default(), pickFolder: (() -> java.io.File?)? = null): StartResult {
+        /** [scheduled]: started by Windows' daily task; a copy already open is asked to scan instead of to open the browser. */
+        fun start(paths: AppPaths = AppPaths.default(), pickFolder: (() -> java.io.File?)? = null, scheduled: Boolean = false): StartResult {
             paths.ensureCreated()
             val instance = SingleInstance(paths)
             if (!instance.tryAcquire()) {
-                instance.requestOpen()
+                if (scheduled) instance.requestScan() else instance.requestOpen()
                 return StartResult.AlreadyRunning
             }
             try {

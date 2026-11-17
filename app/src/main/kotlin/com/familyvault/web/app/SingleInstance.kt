@@ -39,23 +39,30 @@ class SingleInstance(private val paths: AppPaths) : Closeable {
         lock = l
         // A request left over from before is old news.
         Files.deleteIfExists(paths.openRequestFile)
+        Files.deleteIfExists(paths.scanRequestFile)
         return true
     }
 
     /** Called by the second copy: asks the first copy to open the browser. */
-    fun requestOpen() {
-        val tmp = Files.createTempFile(paths.root, "open", ".tmp")
+    fun requestOpen() = request(paths.openRequestFile)
+
+    /** Called by a copy Windows' daily task started (Prompt 8): asks the first copy to do the scheduled scan. */
+    fun requestScan() = request(paths.scanRequestFile)
+
+    private fun request(file: java.nio.file.Path) {
+        val tmp = Files.createTempFile(paths.root, "request", ".tmp")
         Files.writeString(tmp, System.currentTimeMillis().toString())
-        Files.move(tmp, paths.openRequestFile, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+        Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
     }
 
-    /** Called by the first copy: runs [onRequest] each time a second copy starts. */
-    fun watchOpenRequests(onRequest: () -> Unit) {
+    /** Called by the first copy: runs [onRequest] each time a second copy starts, [onScan] when the daily task asks for a scan. */
+    fun watchOpenRequests(onScan: () -> Unit = {}, onRequest: () -> Unit) {
         if (!watching.compareAndSet(false, true)) return
         watcher = Thread({
             while (watching.get()) {
                 try {
                     if (Files.deleteIfExists(paths.openRequestFile)) onRequest()
+                    if (Files.deleteIfExists(paths.scanRequestFile)) onScan()
                     Thread.sleep(POLL_MILLIS)
                 } catch (_: InterruptedException) {
                     return@Thread

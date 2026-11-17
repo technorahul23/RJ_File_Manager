@@ -83,6 +83,27 @@ class ServerContext(
         if (old != null && old !== service) old.close()
     }
 
+    /** The daily scan and its Windows task (Prompt 8). */
+    val schedule = familyvault.core.ScheduledScan(paths.root.toFile())
+    private val scanning = java.util.concurrent.atomic.AtomicBoolean(false)
+    val isScheduledScanRunning: Boolean get() = scanning.get()
+
+    /** The scheduled scan on the owner's own data (never the demo), in this thread. False when one is already running. */
+    fun runScheduledScan(): Boolean {
+        if (!scanning.compareAndSet(false, true)) return false
+        try {
+            return schedule.run(sortingLazy.value)
+        } finally {
+            scanning.set(false)
+        }
+    }
+
+    /** The same, in the background. */
+    fun startScheduledScan() {
+        if (scanning.get()) return
+        kotlin.concurrent.thread(isDaemon = true, name = "scheduled-scan") { runScheduledScan() }
+    }
+
     /** Stops the background work when the app quits; the next start carries on from the checkpoints. */
     fun close() {
         switchDemo(null)
@@ -125,7 +146,9 @@ class ServerContext(
         // Photo clean-up: made-up blurry, screenshot and forwarded pictures.
         familyvault.core.PhotoChecks.all() +
         // Watch folders: new made-up documents planned, applied only where allowed, as copies.
-        familyvault.core.WatchChecks.all()
+        familyvault.core.WatchChecks.all() +
+        // Scheduled scan: the Windows task's conditions, made only with the owner's OK; a scan that moves nothing.
+        familyvault.core.ScheduleChecks.all()
 
     companion object {
         fun appVersion(): String {
@@ -236,6 +259,7 @@ fun Application.familyVaultModule(ctx: ServerContext) {
         JunkApi(ctx).install(this)
         PhotoApi(ctx).install(this)
         WatchApi(ctx).install(this)
+        ScheduleApi(ctx).install(this)
         get("/api/{...}") {
             call.respond(HttpStatusCode.NotFound, ErrorDto("notFound"))
         }

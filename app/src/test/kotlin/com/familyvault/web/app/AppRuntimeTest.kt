@@ -41,6 +41,21 @@ class AppRuntimeTest {
     }
 
     @Test
+    fun `a start by the daily task asks the open copy to scan, not to open the browser`() {
+        val paths = AppPaths(Files.createTempDirectory("fv-app-test").resolve("FamilyVaultWeb"))
+        val first = (AppRuntime.start(paths) as AppRuntime.StartResult.Started).runtime
+        first.use {
+            val scanned = CountDownLatch(1)
+            var opened = 0
+            first.watchOpenRequests(onScan = { scanned.countDown() }) { opened++ }
+
+            assertIs<AppRuntime.StartResult.AlreadyRunning>(AppRuntime.start(paths, scheduled = true))
+            assertTrue(scanned.await(5, TimeUnit.SECONDS), "the first copy should scan")
+            assertEquals(0, opened)
+        }
+    }
+
+    @Test
     fun `browser address goes to this computer only and the token opens the page`() {
         val paths = AppPaths(Files.createTempDirectory("fv-app-test").resolve("FamilyVaultWeb"))
         val rt = (AppRuntime.start(paths) as AppRuntime.StartResult.Started).runtime

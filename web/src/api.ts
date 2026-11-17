@@ -547,6 +547,28 @@ export interface WatchState {
   looking: boolean;
 }
 
+export interface ScheduleState {
+  exists: boolean;
+  hour: number;
+  pointsHere: boolean;
+  canCreate: boolean;
+  idleMinutes: number;
+  running: boolean;
+  lastRunAt: number;
+  lastFound: number;
+  lastDuplicateGroups: number;
+  lastProblem: string;
+}
+
+export interface SchedulePlan {
+  token: string;
+  name: string;
+  hour: number;
+  command: string;
+  idleMinutes: number;
+  refused: string;
+}
+
 export interface DemoState {
   on: boolean;
   phase: string;

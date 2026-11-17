@@ -383,6 +383,13 @@ As built (Prompt 8):
   the normal "Find and sort" for all folders to scan. "Apply automatically" applies only the new
   files of that folder that are ready, as copies (Apply's copy-only switch), in one journal run
   that "Undo last run" can undo.
+- **Scheduled scan** (Settings › Folders). One Task Scheduler task, `Family Vault\Daily scan`,
+  made from an XML file only after a summary and a one-time token (the owner's OK): daily
+  CalendarTrigger at the chosen hour, RunOnlyIfIdle (10 min, wait 23 h, stop on idle end, restart
+  on idle), DisallowStartIfOnBatteries, StopIfGoingOnBatteries, StartWhenAvailable,
+  InteractiveToken, LeastPrivilege, 8 h limit. Only the installed app (a `.exe` other than
+  java.exe) can make it. The scan = `runQuietly` (find, read, sort) + duplicate search; never an
+  Apply or a removal.
 
 ## 12. Later modules (not in version 1)
 

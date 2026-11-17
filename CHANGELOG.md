@@ -4,6 +4,23 @@ Version numbers are `1.0.<GitHub run number>`.
 
 ## Unreleased
 
+### Added — scheduled scan (Prompt 8, part 4)
+- **Settings › Folders › Scan every day:** choose an hour, press "Set up…", read exactly what
+  will be added, then "Yes, add the task". Only then is one task, "Family Vault\Daily scan",
+  added to Windows Task Scheduler (`schtasks /Create /XML` from Windows' own folder): every day
+  from that hour, only after 10 minutes idle (waiting up to 23 hours), never on battery, stopped
+  when the PC goes on battery, paused when the owner comes back and restarted when idle again,
+  run later if the PC was off, for the signed-in owner with normal rights. "Turn off" takes out
+  only that task. The task file is written, handed to Windows and deleted at once.
+- The task starts the installed app with `--scheduled-scan`: find → read → sort into the plan,
+  then "Find duplicates". It never applies, removes or moves anything. If the app is already
+  open, the open copy does the scan (a `scan.request` file, like the "open" request); otherwise
+  it runs with the tray icon only and quits when done, unless the owner opened it meanwhile.
+  "Scan now the same way" runs it at once. Last run: time and counts only.
+- Three Diagnostics lines: scheduleTask, scheduleNeedsOk, scheduledRun (a stand-in for Task
+  Scheduler; the real one is never touched by Diagnostics or tests).
+- Tests: `ScheduledScanTest` (5), `AppRuntimeTest` (a start by the task asks the open copy to scan).
+
 ### Added — watch folders (Prompt 8, part 3)
 - **Settings › Folders › Watch folders:** for each folder to scan, "Watch for new files" and,
   per folder, "Apply rules for this folder automatically" (both off until the owner turns them
