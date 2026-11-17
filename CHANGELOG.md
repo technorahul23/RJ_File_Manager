@@ -4,6 +4,35 @@ Version numbers are `1.0.<GitHub run number>`.
 
 ## Unreleased
 
+### Security — recovery passphrase, Unlock and backup file (Prompt 9, part 3)
+- **Settings › Backup and recovery** is now working:
+  - **Recovery passphrase:** 16 or more characters, or 5 or more words, said plainly on screen
+    (also refused: fewer than 6 different characters). Never stored; a key made from it
+    (PBKDF2-SHA256, 600,000 rounds) wraps every data key next to the Windows (DPAPI) wrap.
+    Changing it needs the one in use, and says that older backup files still open with the old
+    one (review A17).
+  - **Unlock with recovery passphrase:** on a new Windows account, or after Windows lost its
+    keys, the passphrase opens every key again and wraps it for this account. Shown on Home and
+    on the page when needed. A key list that cannot be saved is no longer reported as a wrong
+    passphrase (review A19).
+  - **Backup file** (`Family Vault backup <date>.fvb`, FVB1, the phone app's format): people,
+    numbers, rules, settings, saved PDF passwords and the list of copies made, with every key
+    wrapped by the passphrase. Not the documents. Saved to a folder picked with the folder
+    window (not inside the app's data), never over an existing file, read back and compared.
+    "No backup since the passphrase was set or changed" is shown (review A16).
+  - **Restore from a backup file** on a new PC or Windows account: "Find backup files…" lists
+    the `.fvb` files in a picked folder (only a listed name is accepted, never a path). Data the
+    app made there before is set aside, never deleted (review A4); data with a passphrase or
+    copies made is never written over.
+  - A phone backup restores the stores both apps share; the phone's search index is skipped.
+- `VaultBackup.kt` copied from the phone app (header lists the changes); new `RecoveryService`.
+- Three Diagnostics lines: recoverPassphrase, recoverNoWindowsKeys (the Windows-wrapped keys
+  are dropped, the data no longer opens, the passphrase opens it again), recoverBackupFile (a
+  backup restores everything into a fresh "new PC" folder with new Windows keys; a wrong
+  passphrase writes nothing).
+- Tests: `RecoveryTest` (rule, self-test, changed byte, wrong passphrase, not a backup, never
+  over a file, a phone-style backup), `RecoveryApiTest`.
+
 ### Security — crash and log text sanitiser (Prompt 9, part 2)
 - **No path, document text, number or error message reaches the log file.** Every log line's
   text is cleaned (paths, network paths, `file:` addresses, e-mail addresses, quoted text and

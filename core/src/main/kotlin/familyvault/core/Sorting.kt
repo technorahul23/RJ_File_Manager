@@ -125,12 +125,18 @@ class SortService(
     private val readJobLazy = lazy { ReadJob(readDir, readerLazy.value, board, onFinished = ::onRead) }
     private val watchdog = Watchdog(board)
 
+    /** Unlocked copies of password PDFs, sealed until a copy is made from them (T5). */
+    private val copies = UnlockedCopies(File(dataDir, "unlocked"), box(UnlockedCopies.KEY_ALIAS))
+
+    /** Saved PDF passwords, sealed; tried first on later files from the same sender (T5). */
+    val pdfPasswords = PdfPasswords(secret("pdf-passwords.bin"), box(PdfPasswords.KEY_ALIAS))
+
     private val job = SaveJob(
         // Before a destination is chosen there is no folder to save into; no copy is inside this one.
         vaultRoot = { settings.destination?.let { File(it) } ?: File(dataDir, "no-destination") },
         results = results,
         reads = { readRecords() },
-        copies = UnlockedCopies(File(dataDir, "unlocked"), box(UnlockedCopies.KEY_ALIAS)),
+        copies = copies,
         saved = SavedFiles(SealedLog(secret("vault-saved.log"), box(SavedFiles.KEY_ALIAS), sync = true)),
         ring = ring,
         fileBox = fileBox,
@@ -138,6 +144,14 @@ class SortService(
         // Owner, 16 Nov 2026: sorted copies are never encrypted.
         encrypted = { false }
     )
+
+    /**
+     * The recovery passphrase, "Unlock with recovery passphrase" and the backup file (Prompt 9,
+     * rule 4). Every store above uses a key from [ring], so the passphrase opens them all.
+     */
+    val recovery: RecoveryService by lazy {
+        RecoveryService(dataDir, ring, Recovery(ring, members, ownerRules, results, pdfPasswords, copies, job))
+    }
 
     /** True while a rule change may also move files that are planned but not copied yet. */
     @Volatile private var plannedToo = true

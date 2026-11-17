@@ -81,6 +81,7 @@ export function HomePage() {
   const dup = useLoad<DupStatus>('/api/duplicates/status', 5000);
   const search = useLoad<SearchStatus>('/api/search/status', 10000);
   const junk = useLoad<JunkStatus>('/api/junk/status', 10000);
+  const keys = useLoad<{ needsUnlock: boolean; unreadable: boolean; hasPassphrase: boolean }>('/api/recovery');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
 
@@ -127,6 +128,21 @@ export function HomePage() {
     <section className="page wide">
       <h1>{t('homeTitle')}</h1>
       <p className="lead">{t('homeIntro')}</p>
+
+      {keys.data && (keys.data.needsUnlock || keys.data.unreadable) && (
+        <div className="card attention">
+          <h2>{t('unlockTitle')}</h2>
+          <p>{t('homeKeysLocked')}</p>
+          <p>
+            <Link to="/settings/backup">{t('homeKeysLockedLink')}</Link>
+          </p>
+        </div>
+      )}
+      {keys.data && !keys.data.hasPassphrase && !keys.data.needsUnlock && !keys.data.unreadable && (
+        <p className="hint">
+          {t('homeNoPassphrase')} <Link to="/settings/backup">{t('homeNoPassphraseLink')}</Link>
+        </p>
+      )}
 
       {cfg && !cfg.template && <TemplateChooser setup={cfg} onChanged={() => void setup.reload()} />}
 

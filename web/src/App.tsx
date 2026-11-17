@@ -14,7 +14,8 @@ import { NotFoundPage } from './pages/NotFoundPage';
 import { HoldingPage } from './pages/HoldingPage';
 import { SearchPage } from './pages/SearchPage';
 import { CleanupPage } from './pages/CleanupPage';
-import { SettingsBackupPage, SettingsDuplicatesPage } from './pages/MoreSettingsPages';
+import { SettingsDuplicatesPage } from './pages/MoreSettingsPages';
+import { SettingsBackupPage } from './pages/RecoveryPage';
 import { change, useLoad, type DemoState } from './api';
 
 const NAV: { path: string; label: StringKey }[] = [

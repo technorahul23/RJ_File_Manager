@@ -168,25 +168,3 @@ export function SettingsDuplicatesPage() {
     </section>
   );
 }
-
-/** Settings › Backup and recovery: what protects the app's data today, said plainly. */
-export function SettingsBackupPage() {
-  const setup = useLoad<Setup>('/api/sort/setup');
-  return (
-    <section className="page">
-      <Back />
-      <h1>{t('settingsBackup')}</h1>
-      <p className="lead">{t('backupIntro')}</p>
-      <div className="card">
-        <h2>{t('backupKeysTitle')}</h2>
-        <p>{t('backupKeysText')}</p>
-      </div>
-      <div className="card">
-        <h2>{t('backupRecoveryTitle')}</h2>
-        <p className="warn">{t('backupRecoveryText')}</p>
-        <p className="hint">{t('backupDestination')}</p>
-        {setup.data?.destination ? <p className="path">{setup.data.destination}</p> : <p className="empty">{t('destinationNone')}</p>}
-      </div>
-    </section>
-  );
-}

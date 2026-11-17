@@ -64,7 +64,43 @@ class ServerContext(
     val guard = LocalhostGuard(token, port, launch)
 
     // The owner's own sorting; watched folders (Prompt 8) are looked at from the moment it exists.
-    private val sortingLazy = lazy { makeSorting(familyvault.core.AppContext(paths.root.toFile())).also { it.watch.start() } }
+    private fun newSorting() = lazy { makeSorting(familyvault.core.AppContext(paths.root.toFile())).also { it.watch.start() } }
+
+    @Volatile private var sortingLazy = newSorting()
+
+    /** The owner's own data, also while the demo is shown (recovery, Prompt 9). */
+    val ownSorting: familyvault.core.SortService get() = sortingLazy.value
+
+    /**
+     * Prompt 9: after Unlock or a restore, the owner's sorting is started again so every store is
+     * opened with the keys as they are now. Background work carries on from its checkpoints.
+     */
+    @Synchronized fun restartOwnSorting() {
+        val old = sortingLazy
+        sortingLazy = newSorting()
+        if (old.isInitialized()) runCatching { old.value.close() }
+    }
+
+    /**
+     * Prompt 9: restores a backup file into this PC's app data with the passphrase alone (a new
+     * PC or Windows account). The owner's sorting is stopped first and started again after.
+     * Anything made here before is set aside, never deleted ([familyvault.core.VaultBackup.restore]).
+     */
+    @Synchronized fun restoreBackup(file: java.io.File, passphrase: CharArray): familyvault.core.VaultBackup.Companion.Restored {
+        val data = paths.root.toFile()
+        val ringFile = familyvault.core.KeyRing.fileFor(familyvault.core.AppContext(data))
+        val keys = java.io.File(data, "keys/dpapi")
+        val old = sortingLazy
+        if (old.isInitialized()) runCatching { old.value.close() }
+        try {
+            return java.io.FileInputStream(file).use {
+                familyvault.core.VaultBackup.restore(it, passphrase, data, ringFile) { alias -> familyvault.core.DpapiBox(alias, keys) }
+            }
+        } finally {
+            familyvault.core.KeyRing.forget(ringFile)
+            sortingLazy = newSorting()
+        }
+    }
 
     @Volatile private var demoSorting: familyvault.core.SortService? = null
 
@@ -163,7 +199,9 @@ class ServerContext(
         // Export: the summary and the duplicate plan hold counts only, never a name or a folder.
         ExportChecks.all() +
         // Prompt 9: a made-up error with a path, a name and a card number comes out with none of them.
-        familyvault.core.CrashTextChecks.all() + extraChecks
+        familyvault.core.CrashTextChecks.all() +
+        // Recovery: the passphrase, Unlock without the Windows keys, a backup file on a "new PC".
+        familyvault.core.RecoveryChecks.all() + extraChecks
 
     companion object {
         fun appVersion(): String {
@@ -308,6 +346,7 @@ fun Application.familyVaultModule(ctx: ServerContext) {
         SearchableApi(ctx).install(this)
         RenameApi(ctx).install(this)
         ExportApi(ctx).install(this)
+        RecoveryApi(ctx).install(this)
         get("/api/{...}") {
             call.respond(HttpStatusCode.NotFound, ErrorDto("notFound"))
         }

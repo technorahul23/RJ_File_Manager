@@ -159,7 +159,7 @@ parts so far. **Later** = not started; the prompt that brings it is named.
 | `Jobs.kt` | **Partly** (Prompt 3) | `Job`, `JobWait` (was `WorkGate.Wait`), `JobState`, `JobBoard` (memory + one file), `SafeText`, `JobLines.currentWait`, `Watchdog`. **Prompt 7:** status-line texts, `FindSteps`, `JobButtons` |
 | `FilterJob.kt` | **Done** (Prompts 3 and 4) | the reading half, rewritten as `ReadJob` (several documents at once, a checkpoint per document, JSON lines). The finding and sorting half is `SortService` (`Sorting.kt`, new on the PC): scan → read → classify as each document finishes → plan. No Gemma rounds (optional AI, Prompt 6) |
 | `ReadModel.kt` | **Extended** (Prompt 3) | new `DocType` values, `ReadStatus.UNREADABLE`, picture facts and "wrong extension" in `ReadTally` |
-| `VaultBackup.kt` | **Later** (Prompt 9) | reads the search database (`SearchIndex`), which is not ported yet |
+| `VaultBackup.kt` | **Done** (Prompt 9) | `DpapiBox`; no search index in a PC backup (rebuilt by reading); a phone backup's index is skipped on restore; problem codes; out-of-memory caught |
 | `SearchIndex.kt` | **Later** (with the search screen) | as planned below |
 | `Cas.kt`, `MoneySamples.kt`, `LabValues.kt`, `MedicalSamples.kt`, `Money.kt`, `Medical.kt`, `Reminders.kt` | **Later** | with the Money, Medical and Reminders modules |
 | `Gemma.kt` | **Partly** (Prompt 6) | only the prompt, the 1,500-token cut and the answer reader, as `AiPrompt` in `LocalAi.kt` (unchanged logic). The rest (LiteRT-LM engine, `GemmaPass`, `GemmaFailures`) is replaced by `LocalModel`, `SortService.askAi` and `AiFailures` |
