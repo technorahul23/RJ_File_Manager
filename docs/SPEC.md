@@ -410,3 +410,8 @@ Owner decisions (16 Nov 2026):
    as it is (still locked) or as an unlocked copy.
 5. **Photos & media template:** left to the builder; decided as written in section 4.
 6. **More heads:** Settings must let the owner add heads freely (section 4).
+
+Owner decisions (17 Nov 2026):
+
+7. **Duplicate-plan CSV: counts only.** No file names, paths or folders in it (rule 5): per
+   group its number, kind, number of files, files to remove, space to free and % alike.

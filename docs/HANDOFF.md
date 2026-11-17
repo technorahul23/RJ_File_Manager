@@ -87,10 +87,10 @@ To do:
    on files from the plan before saving; only files not yet copied get the new name.
 8. **Export.** Summary report = counts only (sorting, duplicates, junk, photos, Holding area),
    saved to a folder the owner picks with the folder window (as "In folder X" does).
-   **Ask the owner first about the duplicate-plan CSV:** CLAUDE.md rule 5 says file names and
-   paths never go into exported reports, but a duplicate plan is hardly useful without them
-   (the blueprint says "counts and paths only on the PC"). Options: paths in the CSV with a clear
-   warning on screen, or group numbers, sizes and % only.
+   **Duplicate-plan CSV: counts only (owner, 17 Nov 2026).** No file names, no paths, no
+   folders (CLAUDE.md rule 5). One row per group: group number, kind (exact, similar photos,
+   similar documents, versions), files in the group, files ticked to remove, bytes to free,
+   lowest % alike. Saved, on request, to a folder the owner picks.
 
 ### Known gaps (to tell the owner)
 
