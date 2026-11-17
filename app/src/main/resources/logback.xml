@@ -1,4 +1,9 @@
 <configuration>
+  <!-- Prompt 9: every line's text is cleaned (%fvmsg), and an error is written as its class and
+       where it happened, never its message (%fvex). Without %fvex logback would add the full
+       message of every error by itself, and an I/O error's message is the path it failed on. -->
+  <conversionRule conversionWord="fvmsg" class="com.familyvault.web.app.CrashText$SafeMessage"/>
+  <conversionRule conversionWord="fvex" class="com.familyvault.web.app.CrashText$SafeThrowable"/>
   <!-- Logs go to %LOCALAPPDATA%\FamilyVaultWeb\logs. Rule 5: never document text, account
        numbers, passwords or file paths in a log line. -->
   <appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
@@ -9,7 +14,7 @@
       <totalSizeCap>20MB</totalSizeCap>
     </rollingPolicy>
     <encoder>
-      <pattern>%d{yyyy-MM-dd HH:mm:ss} %-5level %logger{20} - %msg%n</pattern>
+      <pattern>%d{yyyy-MM-dd HH:mm:ss} %-5level %logger{20} - %fvmsg%n%fvex</pattern>
     </encoder>
   </appender>
   <logger name="io.netty" level="WARN"/>

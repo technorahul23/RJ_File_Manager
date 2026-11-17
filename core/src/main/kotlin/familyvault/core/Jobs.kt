@@ -279,6 +279,58 @@ object SafeText {
         return if (code == null) t.javaClass.simpleName else "${t.javaClass.simpleName} ($code)"
     }
 
+    /**
+     * Prompt 9: free text bound for a log line (a library's message, a request line), with
+     * anything that could be the owner's data taken out: folder and file paths (Windows, network
+     * and `/` paths, `file:` addresses), e-mail addresses, quoted text, and runs of 4 or more
+     * digits (account and ID numbers). What is left is the shape of the message only.
+     */
+    fun clean(text: String?): String {
+        if (text.isNullOrEmpty()) return ""
+        var s: String = text
+        for ((pattern, mark) in CLEANERS) s = pattern.replace(s, mark)
+        // Short numbers stay (a status code, a count); runs of 4 or more digits go, also with spaces or dashes inside.
+        s = DIGITS.replace(s) { m -> if (m.value.count { it.isDigit() } >= 4) "#" else m.value }
+        return if (s.length > MAX_LINE) s.take(MAX_LINE) + "…" else s
+    }
+
+    /**
+     * An error for a log, without any message: per error in the "caused by" chain, its class (and
+     * a code from the fixed list), then where it happened in this program's code. Stack lines name
+     * only classes and methods, never data.
+     */
+    fun trace(t: Throwable, maxFrames: Int = 12): String {
+        val out = StringBuilder()
+        var e: Throwable? = t
+        var depth = 0
+        val seen = HashSet<Throwable>()
+        while (e != null && depth < 6 && seen.add(e)) {
+            out.append(if (depth == 0) "! " else "! caused by ").append(of(e)).append('\n')
+            for (f in e.stackTrace.take(maxFrames)) {
+                out.append("    at ").append(f.className).append('.').append(f.methodName)
+                if (f.lineNumber > 0) out.append(':').append(f.lineNumber)
+                out.append('\n')
+            }
+            e = e.cause
+            depth++
+        }
+        return out.toString()
+    }
+
+    private const val MAX_LINE = 2_000
+
+    private val CLEANERS = listOf(
+        Regex("(?i)\\bfile:/{0,3}\\S+") to "[path]",
+        // A drive letter path, also with spaces in folder names, up to the end of the name part.
+        Regex("(?i)\\b[a-z]:[\\\\/][^\"'<>|\\r\\n]*") to "[path]",
+        Regex("\\\\\\\\[^\\s\"'<>|]+") to "[path]",
+        Regex("(?<![\\w.])/(?:[^\\s/\"']+/)+[^\\s\"']*") to "[path]",
+        Regex("[\\w.+-]+@[\\w-]+(?:\\.[\\w-]+)+") to "[email]",
+        Regex("\"[^\"]*\"|'[^']*'|“[^”]*”") to "\"…\""
+    )
+
+    private val DIGITS = Regex("\\d[\\d ,.-]{2,}\\d|\\d{4,}")
+
     /** Text saved earlier, cleaned the same way: the class name in front, and a code from the fixed list. Empty stays empty. */
     fun stored(text: String): String {
         if (text.isBlank()) return ""

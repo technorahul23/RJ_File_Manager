@@ -4,6 +4,22 @@ Version numbers are `1.0.<GitHub run number>`.
 
 ## Unreleased
 
+### Security — crash and log text sanitiser (Prompt 9, part 2)
+- **No path, document text, number or error message reaches the log file.** Every log line's
+  text is cleaned (paths, network paths, `file:` addresses, e-mail addresses, quoted text and
+  runs of 4 or more digits are taken out), and an error is written as its kind, a fixed system
+  error code (such as `EACCES`) and where in the program it happened, never its message. Before
+  this, the log library added the full message of any error by itself.
+- An error no code caught (in any background task) goes to the log the same way, never printed
+  whole.
+- An error inside a request answers the page with "failed" only.
+- The packaged app no longer writes a memory dump when Java itself crashes
+  (`-XX:-CreateCoredumpOnCrash`), and Java's crash report goes nowhere instead of a file
+  (`-XX:+ErrorFileToStderr`; the app has no console). A memory dump could hold document text.
+- Two Diagnostics lines: crashTextClean, crashLogClean.
+- Tests: `CrashTextTest` (core and app: the shipped `logback.xml` writes a made-up error with a
+  made-up path, name, card number and e-mail, and none of them reach the file), `RequestErrorTest`.
+
 ### Security — localhost protection (Prompt 9, part 1)
 - **The browser address no longer holds the session token.** The app opens the browser with a
   one-time launch code that works once, within two minutes, and is traded for the session

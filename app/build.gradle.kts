@@ -12,7 +12,8 @@ kotlin { jvmToolchain(21) }
 
 dependencies {
     implementation(project(":server"))
-    runtimeOnly(libs.logback.classic)
+    // Compiled against: the log text sanitiser plugs into it (Prompt 9).
+    implementation(libs.logback.classic)
 
     testImplementation(kotlin("test"))
     testImplementation(platform(libs.junit.bom))
@@ -117,7 +118,7 @@ val packageAppImage by tasks.registering(Exec::class) {
         "--description", "Finds, reads and sorts your files. Works offline.",
         "--add-modules", runtimeModules.joinToString(","),
         "--jlink-options", "--strip-debug --no-header-files --no-man-pages",
-        "--java-options", "-Xmx2g -Dfile.encoding=UTF-8",
+        "--java-options", "-Xmx2g -Dfile.encoding=UTF-8 -XX:+ErrorFileToStderr -XX:-CreateCoredumpOnCrash",
         "--dest", jpackageDir.get().asFile.absolutePath,
     )
 }

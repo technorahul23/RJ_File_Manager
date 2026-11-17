@@ -56,6 +56,8 @@ class ServerContext(
     /** How the demo's sorting is made (Prompt 7): its own data folder and its own Holding folder. */
     internal val makeDemo: (familyvault.core.AppContext, java.io.File) -> familyvault.core.SortService =
         { context, holding -> familyvault.core.SortService.forApp(context) { holding } },
+    /** Diagnostics lines from the launcher (the log sanitiser, Prompt 9). */
+    private val extraChecks: List<SelfTest> = emptyList(),
 ) {
     /** One-time codes for the browser address; the token itself never goes in an address (Prompt 9). */
     val launch = LaunchCodes()
@@ -159,7 +161,9 @@ class ServerContext(
         // Rename templates: made-up documents get the pattern's names, never a long number, copies keep theirs.
         familyvault.core.RenameChecks.all() +
         // Export: the summary and the duplicate plan hold counts only, never a name or a folder.
-        ExportChecks.all()
+        ExportChecks.all() +
+        // Prompt 9: a made-up error with a path, a name and a card number comes out with none of them.
+        familyvault.core.CrashTextChecks.all() + extraChecks
 
     companion object {
         fun appVersion(): String {
@@ -186,6 +190,32 @@ fun Application.familyVaultModule(ctx: ServerContext) {
     install(ContentNegotiation) { json() }
 
     val messages = ResourceBundle.getBundle("server-messages")
+    val log = org.slf4j.LoggerFactory.getLogger("requests")
+
+    // Prompt 9: an error inside a route never reaches the page or the log with its message (an
+    // I/O error's message is the path it failed on). The page gets "failed"; the log gets the
+    // error's class and where it happened ([familyvault.core.SafeText]).
+    intercept(ApplicationCallPipeline.Monitoring) {
+        try {
+            proceed()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: io.ktor.server.plugins.BadRequestException) {
+            throw e // Ktor answers these itself (400), with no message.
+        } catch (e: io.ktor.server.plugins.NotFoundException) {
+            throw e
+        } catch (e: io.ktor.server.plugins.UnsupportedMediaTypeException) {
+            throw e
+        } catch (e: Throwable) {
+            log.warn("A request failed: {}", familyvault.core.SafeText.of(e))
+            val call = context
+            if (!call.response.isCommitted) {
+                call.response.header(HttpHeaders.CacheControl, "no-store")
+                call.respond(HttpStatusCode.InternalServerError, ErrorDto("failed"))
+            }
+            finish()
+        }
+    }
 
     intercept(ApplicationCallPipeline.Plugins) {
         val call = context
@@ -322,6 +352,8 @@ class FamilyVaultServer(
     private val token: SessionToken,
     /** See [ServerContext.pickFolder]. */
     pickFolder: (() -> java.io.File?)? = null,
+    /** Diagnostics lines from the launcher (the log sanitiser, Prompt 9). */
+    extraChecks: List<SelfTest> = emptyList(),
 ) {
     private var server: EmbeddedServer<NettyApplicationEngine, NettyApplicationEngine.Configuration>? = null
 
@@ -332,7 +364,7 @@ class FamilyVaultServer(
     @Volatile
     private var hosts: List<String> = emptyList()
 
-    val context = ServerContext(paths, token, port = { port }, boundHosts = { hosts }, pickFolder = pickFolder)
+    val context = ServerContext(paths, token, port = { port }, boundHosts = { hosts }, pickFolder = pickFolder, extraChecks = extraChecks)
 
     fun start(): Int {
         check(server == null) { "already started" }

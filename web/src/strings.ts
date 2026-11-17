@@ -917,6 +917,10 @@ export const en = {
   check_exportCsv: 'Report: the duplicate plan has one row per group',
   check_exportNoNames: 'Report: file or folder names found in the saved files (should be none)',
 
+  // Prompt 9: security and privacy.
+  check_crashTextClean: 'Error text: a made-up error loses its path, name and numbers',
+  check_crashLogClean: 'Log file: errors are written without their message',
+
   notFoundTitle: 'Page not found',
   notFoundBody: 'This page does not exist.',
   goHome: 'Go to Home',

@@ -44,6 +44,8 @@ class AppRuntime private constructor(
         /** [scheduled]: started by Windows' daily task; a copy already open is asked to scan instead of to open the browser. */
         fun start(paths: AppPaths = AppPaths.default(), pickFolder: (() -> java.io.File?)? = null, scheduled: Boolean = false): StartResult {
             paths.ensureCreated()
+            // Prompt 9: an error no code caught goes to the log cleaned, never printed whole.
+            CrashText.install()
             val instance = SingleInstance(paths)
             if (!instance.tryAcquire()) {
                 if (scheduled) instance.requestScan() else instance.requestOpen()
@@ -57,7 +59,7 @@ class AppRuntime private constructor(
                     familyvault.core.PdfReader.clearScratch()
                 }
                 val token = SessionToken.create()
-                val server = FamilyVaultServer(paths, token, pickFolder)
+                val server = FamilyVaultServer(paths, token, pickFolder, extraChecks = listOf(CrashText.check()))
                 server.start()
                 return StartResult.Started(AppRuntime(paths, instance, server, token))
             } catch (e: Exception) {
