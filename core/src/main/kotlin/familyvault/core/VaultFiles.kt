@@ -4,6 +4,9 @@
 // as parameters (were FolderSources and FilterJob) and has no share inbox (was SharedInbox).
 // Prompt 4 (PC): SaveJob.step can save a chosen part of the plan (`only`); a failed copy is tried
 // again after the owner asks; SavedFiles.State.UNDONE ("Undo last run"); no `.nomedia` files.
+// Prompt 9 (PC, owner 17 Nov 2026): sorted copies are never encrypted, so the F1/H1 rule "an
+// unlocked password PDF is always encrypted" is replaced by the owner's choice ([saveUnlocked]):
+// the unlocked copy is saved as a normal PDF (default), or the locked original is copied as it is.
 package familyvault.core
 
 import org.json.JSONObject
@@ -263,6 +266,11 @@ class SaveJob(
      * left is removed only once a backup made after the new copy holds its key.
      */
     private val lastBackupAt: () -> Long = { 0L },
+    /**
+     * Prompt 9 (owner, 17 Nov 2026): true saves a password PDF from its unlocked copy, as a normal
+     * PDF that opens without the password; false copies the locked original as it is.
+     */
+    private val saveUnlocked: () -> Boolean = { true },
     /** True when a category label is kept encrypted (null: a grouped document, see [Catalog.isEncrypted]). */
     private val encrypted: (String?) -> Boolean
 ) {
@@ -360,11 +368,13 @@ class SaveJob(
             originalSize = original.length(), originalModified = original.lastModified(),
             pagesRead = read?.tally?.unitsRead ?: 0, pageCount = read?.tally?.units ?: 0
         )
-        // A password PDF is saved from its unlocked copy; without one it waits (never saved still locked).
-        if (needsPassword(r, read)) return true
-        val copy = copies.copyOf(original)
-        // F1/H1: a password PDF's unlocked copy is always encrypted, whatever its category.
-        val enc = encrypted(r.category) || copy != null
+        // Owner's choice (Prompt 9): a password PDF is saved from its unlocked copy, and without one it
+        // waits (never saved still locked); or, with "keep locked", the locked original is copied as it is.
+        val unlockedWanted = saveUnlocked()
+        if (unlockedWanted && needsPassword(r, read)) return true
+        val copy = if (unlockedWanted) copies.copyOf(original) else null
+        // PC: sorted copies are never encrypted (owner, 16 and 17 Nov 2026), unlocked ones included.
+        val enc = encrypted(r.category)
         val root = vaultRoot()
         val dir = File(root, safePath(r.folder!!))
         val name = safeName(r.fileName!!) + if (enc) ENCRYPTED_EXT else ""
@@ -664,11 +674,10 @@ class SaveJob(
      * rename on the same storage. In the other form it is written anew (decrypted, or encrypted
      * under a new data key wrapped twice), read back and checked against the recorded
      * fingerprint, recorded, and only then is the old copy removed. On any failure the old copy
-     * stays exactly as it was. A copy saved from an unlocked password PDF stays encrypted
-     * wherever it goes (F1/H1); one saved plain before that is encrypted on its next tidy.
+     * stays exactly as it was. PC (Prompt 9): a copy saved from an unlocked password PDF is a
+     * normal file like every other (owner, 17 Nov 2026), so it is not encrypted when it moves.
      */
     fun relocate(record: SavedFiles.Record, folder: String, fileName: String, encrypt: Boolean): Moved {
-        val encrypt = encrypt || record.unlocked
         val root = vaultRoot()
         val dir = File(root, safePath(folder))
         val wanted = safeName(fileName) + if (encrypt) ENCRYPTED_EXT else ""

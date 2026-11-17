@@ -4,6 +4,22 @@ Version numbers are `1.0.<GitHub run number>`.
 
 ## Unreleased
 
+### Security — password PDFs (Prompt 9, part 4)
+- **Review › Check these › Password PDFs › Type password:** the owner types a PDF's password
+  once. It is checked on that file, kept in the sealed password list (tried first on later files
+  from the same sender) and the file is read again. Before this, password PDFs waited forever:
+  the reader was never given the saved passwords.
+- **Owner's decision (17 Nov 2026): the sorted copy is saved unlocked**, as a normal PDF that
+  opens without its password. **Settings › Folders › Password PDFs** can keep it locked
+  instead (an exact copy of the locked original). The phone app's rule "an unlocked copy is
+  always encrypted" (review H1) does not apply on the PC, where sorted copies are never
+  encrypted (owner, 16 Nov 2026); the screen says plainly that an unlocked copy can be read by
+  anyone who can open the folder.
+- A password list that cannot be opened is no longer set aside to start a new one when a
+  password is typed; the owner is told instead (review L7).
+- One Diagnostics line: pdfPasswordSorted (6 steps on two made-up locked statements).
+- Tests: `PdfPasswordTest`.
+
 ### Security — recovery passphrase, Unlock and backup file (Prompt 9, part 3)
 - **Settings › Backup and recovery** is now working:
   - **Recovery passphrase:** 16 or more characters, or 5 or more words, said plainly on screen

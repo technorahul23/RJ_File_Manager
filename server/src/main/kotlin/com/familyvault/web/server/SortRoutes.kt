@@ -57,6 +57,7 @@ class SortApi(private val ctx: ServerContext) {
         destination = sorting.settings.destination,
         mode = sorting.settings.mode.name,
         canPick = ctx.pickFolder != null,
+        keepPdfsLocked = sorting.settings.keepPdfsLocked,
     )
 
     private fun lists(): ListsDto {
@@ -190,6 +191,15 @@ class SortApi(private val ctx: ServerContext) {
             call.change<ModeDto> { m ->
                 val mode = SortSettings.Mode.entries.firstOrNull { it.name == m.mode } ?: return@change OkDto(false, "UNKNOWN")
                 OkDto(sorting.settings.setMode(mode))
+            }
+        }
+        post("/api/sort/keep-pdfs-locked") {
+            call.change<KeepLockedDto> { OkDto(sorting.settings.setKeepPdfsLocked(it.keep)) }
+        }
+        post("/api/sort/password") {
+            call.change<PdfPasswordDto> { p ->
+                val why = withContext(Dispatchers.IO) { sorting.addPdfPassword(p.path, p.password) }
+                OkDto(why == null, why ?: "")
             }
         }
         post("/api/sort/template") {

@@ -35,6 +35,14 @@ class SortSettings(private val store: SealedJson) {
      * The owner's pattern for the names of sorted copies (Prompt 8, [NamePattern]); empty for the
      * standard names `<date>_<head>_<sender>`.
      */
+    /**
+     * Password PDFs (owner, 17 Nov 2026): false (the default) saves the sorted copy unlocked, as
+     * a normal PDF that opens without its password; true copies the locked file as it is.
+     */
+    val keepPdfsLocked: Boolean get() = store.load()?.optBoolean(KEEP_LOCKED) ?: false
+
+    fun setKeepPdfsLocked(keep: Boolean): Boolean = edit { it.put(KEEP_LOCKED, keep) }
+
     val namePattern: String get() = store.load()?.optString(NAME_PATTERN).orEmpty()
 
     /** Saves [pattern] (empty: back to the standard names). A pattern that cannot be used is refused. */
@@ -119,6 +127,7 @@ class SortSettings(private val store: SealedJson) {
         private const val MODE = "mode"
         private const val TEMPLATE = "template"
         private const val NAME_PATTERN = "namePattern"
+        private const val KEEP_LOCKED = "keepPdfsLocked"
         const val KEY_ALIAS = "fv_sort_settings"
     }
 }

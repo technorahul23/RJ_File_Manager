@@ -122,7 +122,8 @@ class SortService(
 
     private val readDir = File(dataDir, "jobs/reading")
     private val readerLazy = lazy(makeReader)
-    private val readJobLazy = lazy { ReadJob(readDir, readerLazy.value, board, onFinished = ::onRead) }
+    // Password PDFs (Prompt 9): saved passwords are tried, and an unlocked copy is kept sealed until sorted.
+    private val readJobLazy = lazy { ReadJob(readDir, readerLazy.value, board, unlock = StoredUnlock(pdfPasswords, copies), onFinished = ::onRead) }
     private val watchdog = Watchdog(board)
 
     /** Unlocked copies of password PDFs, sealed until a copy is made from them (T5). */
@@ -141,9 +142,37 @@ class SortService(
         ring = ring,
         fileBox = fileBox,
         groups = { groups.load() },
+        // Owner, 17 Nov 2026: a password PDF's sorted copy is saved unlocked unless "keep locked" is on.
+        saveUnlocked = { !settings.keepPdfsLocked },
         // Owner, 16 Nov 2026: sorted copies are never encrypted.
         encrypted = { false }
     )
+
+    /**
+     * Review › Check these › a password PDF (Prompt 9): the owner's password for [path]. It is
+     * checked on the file, kept in the sealed password list (tried first on later files from the
+     * same sender), the unlocked copy is made, and the file is read again. Null when it worked,
+     * or a short code. The password is never logged or shown.
+     */
+    fun addPdfPassword(path: String, password: String, readAgain: Boolean = true): String? {
+        val file = File(path)
+        val record = readRecords()[path]
+        if (record == null || record.status != ReadStatus.LOCKED || !file.isFile || !isInChosenFolders(path)) return NOT_LOCKED
+        if (password.isEmpty() || password.length > 256) return WRONG_PASSWORD
+        // Review L7: an unreadable list is never set aside to start a new one here; the owner is told.
+        if (pdfPasswords.isUnreadable()) return PASSWORDS_UNREADABLE
+        if (!PdfPasswords.check(file, password)) return WRONG_PASSWORD
+        if (!pdfPasswords.add(PdfPasswords.issuerGuess(file.name), password, file)) return NOT_SAVED
+        runCatching {
+            org.apache.pdfbox.Loader.loadPDF(file, password, PdfScratch.memory().streamCache).use { doc ->
+                if (copies.copyOf(file) == null) copies.save(file, doc)
+            }
+        }
+        // Read again: the reading job retries locked files when the password list has changed. A run
+        // already going (or other work) is fine: the next run reads it.
+        if (readAgain) start()
+        return null
+    }
 
     /**
      * The recovery passphrase, "Unlock with recovery passphrase" and the backup file (Prompt 9,
@@ -1288,6 +1317,9 @@ class SortService(
         const val READING = "READING"
         const val RUNNING = "RUNNING"
         const val NOT_SAVED = "NOT_SAVED"
+        const val NOT_LOCKED = "NOT_LOCKED"
+        const val WRONG_PASSWORD = "WRONG_PASSWORD"
+        const val PASSWORDS_UNREADABLE = "PASSWORDS_UNREADABLE"
         const val FAILED = "FAILED"
         const val NOTHING = "NOTHING"
         const val COPY_FAILED = "COPY_FAILED"

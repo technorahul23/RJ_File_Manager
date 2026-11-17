@@ -12,6 +12,7 @@ import {
   type Undone,
 } from '../api';
 import { Link } from '../Link';
+import { PasswordForm } from '../PasswordForm';
 import { Preview } from '../Preview';
 import { checkText, headText, reasonText, ruleText, signText, t, type StringKey } from '../strings';
 
@@ -545,7 +546,13 @@ export function ReviewPage() {
                       </td>
                       <td>
                         <button type="button" className="small" onClick={() => setOpen(open === row.path ? null : row.path)}>
-                          {open === row.path ? t('cancel') : row.state === 'CHECK' ? t('planFile') : t('planChange')}
+                          {open === row.path
+                            ? t('cancel')
+                            : row.check === 'LOCKED'
+                              ? t('pdfPasswordType')
+                              : row.state === 'CHECK'
+                                ? t('planFile')
+                                : t('planChange')}
                         </button>
                       </td>
                     </tr>
@@ -556,7 +563,21 @@ export function ReviewPage() {
                         </td>
                       </tr>
                     )}
-                    {open === row.path && lists.data && (
+                    {open === row.path && row.check === 'LOCKED' && (
+                      <tr className="expanded">
+                        <td colSpan={7}>
+                          <PasswordForm
+                            path={row.path}
+                            onDone={(m) => {
+                              setOpen(null);
+                              setMessage(m);
+                              void refresh();
+                            }}
+                          />
+                        </td>
+                      </tr>
+                    )}
+                    {open === row.path && row.check !== 'LOCKED' && lists.data && (
                       <tr className="expanded">
                         <td colSpan={7}>
                           <ChangeForm

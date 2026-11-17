@@ -426,8 +426,11 @@ Same rules as the phone app's `MEDICAL_SPEC.md`, `MONEY_SPEC.md` and Reminders s
 Owner decisions (16 Nov 2026):
 
 4. **No encryption of sorted files.** No encrypted heads and no "Encrypted" switch
-   (sections 4 and 9). Open point for the password-PDF screen: whether such a file is copied
-   as it is (still locked) or as an unlocked copy.
+   (sections 4 and 9). Password PDFs (owner, 17 Nov 2026): the sorted copy is **saved
+   unlocked** (it opens without its password); a setting in Settings › Folders keeps it locked
+   instead (an exact copy of the original).
+8. **Lock after idle (owner, 17 Nov 2026):** the page is opened again with a short **app PIN**
+   (6 to 12 digits); the recovery passphrase opens it when the PIN is forgotten.
 5. **Photos & media template:** left to the builder; decided as written in section 4.
 6. **More heads:** Settings must let the owner add heads freely (section 4).
 

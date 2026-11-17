@@ -80,6 +80,26 @@ export function SettingsFoldersPage() {
               ))}
             </fieldset>
           </div>
+          <div className="card">
+            <h2>{t('lockedPdfsTitle')}</h2>
+            <fieldset className="choices stacked">
+              <legend>{t('lockedPdfsLegend')}</legend>
+              {[false, true].map((keep) => (
+                <label key={String(keep)}>
+                  <input
+                    type="radio"
+                    name="locked-pdfs"
+                    checked={cfg.keepPdfsLocked === keep}
+                    onChange={() => void change('/api/sort/keep-pdfs-locked', { keep }).then(reload)}
+                  />
+                  <span>
+                    <strong>{keep ? t('lockedPdfsKeep') : t('lockedPdfsUnlock')}</strong>
+                    <span className="hint block">{keep ? t('lockedPdfsKeepHint') : t('lockedPdfsUnlockHint')}</span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+          </div>
         </>
       )}
     </section>

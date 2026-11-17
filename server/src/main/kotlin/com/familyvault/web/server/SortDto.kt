@@ -23,6 +23,8 @@ data class SetupDto(
     val mode: String,
     /** False when this PC cannot show the folder dialog. */
     val canPick: Boolean,
+    /** Password PDFs (Prompt 9): true copies the locked file as it is; false (default) saves it unlocked. */
+    val keepPdfsLocked: Boolean = false,
 )
 
 /** [kind]: "scan", "protected" or "destination". The folder itself is chosen in a dialog on the PC. */
@@ -34,6 +36,14 @@ data class FolderDto(val kind: String, val path: String)
 
 @Serializable
 data class ModeDto(val mode: String)
+
+/** Prompt 9: "keep sorted password PDFs locked". */
+@Serializable
+data class KeepLockedDto(val keep: Boolean)
+
+/** Prompt 9: a password for a password PDF in "Check these". Body only, never logged. */
+@Serializable
+data class PdfPasswordDto(val path: String, val password: String)
 
 @Serializable
 data class IdDto(val id: String)

@@ -201,7 +201,9 @@ class ServerContext(
         // Prompt 9: a made-up error with a path, a name and a card number comes out with none of them.
         familyvault.core.CrashTextChecks.all() +
         // Recovery: the passphrase, Unlock without the Windows keys, a backup file on a "new PC".
-        familyvault.core.RecoveryChecks.all() + extraChecks
+        familyvault.core.RecoveryChecks.all() +
+        // Password PDFs: a made-up locked statement is unlocked with its password and sorted as chosen.
+        familyvault.core.PdfPasswordChecks.all() + extraChecks
 
     companion object {
         fun appVersion(): String {

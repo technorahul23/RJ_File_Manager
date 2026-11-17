@@ -20,6 +20,8 @@ export interface Setup {
   destination: string | null;
   mode: 'COPY' | 'MOVE';
   canPick: boolean;
+  /** Prompt 9: true copies a password PDF still locked; false (default) saves it unlocked. */
+  keepPdfsLocked: boolean;
 }
 
 export interface Head {
