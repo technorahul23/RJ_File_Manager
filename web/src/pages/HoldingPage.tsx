@@ -8,7 +8,7 @@ const KEEP_DAYS = 30;
 
 function heldReason(code: string): string {
   const key = `held_${code}` as StringKey;
-  return t(key in { held_duplicate: 1, held_sorted: 1, held_undo: 1 } ? key : 'held_other');
+  return t(key in { held_duplicate: 1, held_sorted: 1, held_undo: 1, held_junk: 1 } ? key : 'held_other');
 }
 
 /** The Holding area: every held file, with "Put back"; files held 30 days can go to the Recycle Bin. */

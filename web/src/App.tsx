@@ -13,6 +13,7 @@ import { SettingsFoldersPage, SettingsHeadsPage, SettingsMembersPage, SettingsRu
 import { NotFoundPage } from './pages/NotFoundPage';
 import { HoldingPage } from './pages/HoldingPage';
 import { SearchPage } from './pages/SearchPage';
+import { CleanupPage } from './pages/CleanupPage';
 import { SettingsBackupPage, SettingsDuplicatesPage } from './pages/MoreSettingsPages';
 import { change, useLoad, type DemoState } from './api';
 
@@ -22,6 +23,7 @@ const NAV: { path: string; label: StringKey }[] = [
   { path: '/groups', label: 'navGroups' },
   { path: '/duplicates', label: 'navDuplicates' },
   { path: '/search', label: 'navSearch' },
+  { path: '/cleanup', label: 'navCleanup' },
   { path: '/settings', label: 'navSettings' },
 ];
 
@@ -39,6 +41,8 @@ function pageFor(path: string): ReactNode {
       return <HoldingPage />;
     case '/search':
       return <SearchPage />;
+    case '/cleanup':
+      return <CleanupPage />;
     case '/settings/duplicates':
       return <SettingsDuplicatesPage />;
     case '/settings/backup':

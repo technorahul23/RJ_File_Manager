@@ -83,6 +83,16 @@ class SortService(
     /** The duplicate finder (Prompt 5). It shares this service's folders and Holding area. */
     val duplicates: DuplicateService get() = duplicatesLazy.value
 
+    /** Why the extra tools may not move files right now: Apply or a duplicate removal is running. */
+    private fun movingFiles(): String? = when {
+        isApplying -> RUNNING
+        duplicatesLazy.isInitialized() && duplicates.isRemoving -> DuplicateService.REMOVING
+        else -> null
+    }
+
+    /** The junk finder (Prompt 8). It shares this service's folders and Holding area. */
+    val junk: JunkFinder by lazy { JunkFinder(dataDir, ::box, settings, holding, holdingRootFor, busy = ::movingFiles) }
+
     private val searchLazy = lazy {
         SearchIndex(File(dataDir, "search/index.db"), SealedJson(secret("search-secret.bin"), box(SearchIndex.KEY_ALIAS)))
     }

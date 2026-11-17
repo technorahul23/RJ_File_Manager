@@ -360,6 +360,16 @@ added to the plan; auto-apply only per folder, Copy mode only, if the owner turn
 scheduled scans; disk-space map; "Make searchable copy" for scanned PDFs; rename templates;
 summary export (counts only) and duplicate-plan CSV to a folder the owner picks.
 
+As built (Prompt 8):
+- **Junk finder** (Clean up page). Looks in the folders to scan (not the destination, not the
+  Holding areas, not the app's data; links and junctions never followed). Temp files are listed
+  only when unchanged for a day. "Broken": a PDF that does not load (a password is not broken),
+  a JPEG/PNG/GIF/BMP with no readable header, a zip or new Office file whose contents list
+  cannot be read, unknown bytes under a name that promises a format. Pre-ticked: empty folders,
+  empty files, temp files. Removing: summary + one-time token; files to the Holding area with no
+  "twin", so they stay held until put back (never sent on to the Recycle Bin by the app); an
+  empty folder is removed only while nothing but empty folders is inside, and Undo makes it again.
+
 ## 12. Later modules (not in version 1)
 
 Medical (lab values, `LabValues.kt`), Money (CAS, `Cas.kt`), Reminders (`Reminders.kt`).

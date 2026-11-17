@@ -4,6 +4,21 @@ Version numbers are `1.0.<GitHub run number>`.
 
 ## Unreleased
 
+### Added — junk finder (Prompt 8, part 1)
+- **Clean up › Junk finder** (new "Clean up" page and Home card): finds empty folders, empty
+  (0-byte) files, temporary files (`~$…` from Word and Excel, `.tmp`, unfinished `.crdownload`
+  downloads, only when not changed for a day), files that cannot be opened (a PDF that does
+  not load, a picture with no readable header, a cut-off zip or Office file, unknown bytes under
+  a name that promises a format) and files whose name ends wrongly for what they are. Empty
+  folders, empty files and temp files are ticked for you; the others are decided one by one.
+- Same rules as duplicates: a summary first, then "Yes, remove them" with a one-time token.
+  Files go to the Holding area (never deleted; a junk file has no other copy, so it never goes
+  on to the Recycle Bin by itself). Empty folders are taken away only while still empty, and
+  "Undo the last removal" makes them again and puts the files back. Protected folders are
+  listed but never removed; a chosen folder itself and the sorted files' folder are never listed.
+- Four Diagnostics lines: junkFound, junkLeftAlone, junkRemoved, junkUndo.
+- Tests: `JunkFinderTest` (8), `JunkApiTest`.
+
 ### Added — the screens (Prompt 7)
 - **Home:** "Select folder" for the folders to look in and for the sorted files ("Find and sort
   my files" stays greyed out with "Select a folder first" until one is chosen), one progress

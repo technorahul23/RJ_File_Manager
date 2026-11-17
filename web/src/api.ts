@@ -432,6 +432,61 @@ export interface PreviewData {
   reason: string;
 }
 
+// ---- Prompt 8: extra tools
+
+export interface JunkStatus {
+  phase: string;
+  running: boolean;
+  removing: boolean;
+  done: number;
+  total: number;
+  problem: string;
+  counts: {
+    emptyFolders: number;
+    emptyFiles: number;
+    temp: number;
+    broken: number;
+    wrongExtension: number;
+    bytes: number;
+    ticked: number;
+    tickedBytes: number;
+    files: number;
+    finishedAt: number;
+    removed: number;
+    removedBytes: number;
+  };
+  lastRemoval: { at: number; files: number; folders: number; bytes: number } | null;
+}
+
+export interface JunkItem {
+  path: string;
+  name: string;
+  folder: string;
+  kind: 'EMPTY_FOLDER' | 'EMPTY_FILE' | 'TEMP' | 'BROKEN' | 'WRONG_EXTENSION';
+  size: number;
+  modified: number;
+  detail: string;
+  protected: boolean;
+  ticked: boolean;
+}
+
+export interface JunkList {
+  items: JunkItem[];
+  total: number;
+  page: number;
+  pages: number;
+}
+
+export interface JunkSummary {
+  token: string;
+  files: number;
+  folders: number;
+  bytes: number;
+  destinations: { folder: string; files: number }[];
+  refused: DupRefusal[];
+  keptDays: number;
+}
+
 export interface DemoState {
   on: boolean;
   phase: string;

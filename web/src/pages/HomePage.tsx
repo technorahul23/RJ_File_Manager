@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { change, useLoad, type DupStatus, type SearchStatus, type Setup, type Status } from '../api';
+import { change, useLoad, type DupStatus, type JunkStatus, type SearchStatus, type Setup, type Status } from '../api';
 import { Destination, FolderList, TemplateChooser } from '../Folders';
 import { duration, size } from '../format';
 import { Link } from '../Link';
@@ -80,6 +80,7 @@ export function HomePage() {
   const status = useLoad<Status>('/api/sort/status', 2000);
   const dup = useLoad<DupStatus>('/api/duplicates/status', 5000);
   const search = useLoad<SearchStatus>('/api/search/status', 10000);
+  const junk = useLoad<JunkStatus>('/api/junk/status', 10000);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
 
@@ -216,6 +217,17 @@ export function HomePage() {
           title={t('navSearch')}
           to="/search"
           text={search.data ? t('homeCardSearchText', { n: search.data.indexed }) : '…'}
+        />
+        <Card
+          title={t('navCleanup')}
+          to="/cleanup"
+          text={
+            junk.data
+              ? t('homeCardCleanupText', {
+                  n: junk.data.counts.emptyFolders + junk.data.counts.emptyFiles + junk.data.counts.temp + junk.data.counts.broken + junk.data.counts.wrongExtension,
+                })
+              : '…'
+          }
         />
       </div>
       {status.failed && <p className="bad">{t('loadFailed')}</p>}

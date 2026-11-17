@@ -118,7 +118,9 @@ class ServerContext(
         // addresses refused, and the AI step against a stand-in server on 127.0.0.1.
         familyvault.core.GroupChecks.all() +
         // The screens (Prompt 7): the encrypted search index, previews and the demo files.
-        familyvault.core.ScreenChecks.all()
+        familyvault.core.ScreenChecks.all() +
+        // Extra tools (Prompt 8): the junk finder on made-up files.
+        familyvault.core.JunkChecks.all()
 
     companion object {
         fun appVersion(): String {
@@ -226,6 +228,7 @@ fun Application.familyVaultModule(ctx: ServerContext) {
         DuplicateApi(ctx).install(this)
         GroupApi(ctx).install(this)
         ScreenApi(ctx).install(this)
+        JunkApi(ctx).install(this)
         get("/api/{...}") {
             call.respond(HttpStatusCode.NotFound, ErrorDto("notFound"))
         }
