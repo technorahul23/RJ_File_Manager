@@ -19,8 +19,12 @@ class AppRuntime private constructor(
 
     val port: Int get() = server.port
 
-    /** The address the browser opens. It holds the token; never log or save it. */
-    fun browserAddress(path: String = "/"): String = "http://127.0.0.1:$port$path?t=${token.reveal()}"
+    /**
+     * The address the browser opens. It holds a one-time launch code, never the session token:
+     * the code works once, for two minutes, so an address left in the browser's history opens
+     * nothing (Prompt 9). Never log it.
+     */
+    fun browserAddress(path: String = "/"): String = "http://127.0.0.1:$port$path?t=${server.context.launch.issue()}"
 
     fun watchOpenRequests(onScan: () -> Unit = {}, onRequest: () -> Unit) = instance.watchOpenRequests(onScan, onRequest)
 

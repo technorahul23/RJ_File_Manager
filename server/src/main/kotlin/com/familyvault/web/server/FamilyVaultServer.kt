@@ -57,7 +57,9 @@ class ServerContext(
     internal val makeDemo: (familyvault.core.AppContext, java.io.File) -> familyvault.core.SortService =
         { context, holding -> familyvault.core.SortService.forApp(context) { holding } },
 ) {
-    val guard = LocalhostGuard(token, port)
+    /** One-time codes for the browser address; the token itself never goes in an address (Prompt 9). */
+    val launch = LaunchCodes()
+    val guard = LocalhostGuard(token, port, launch)
 
     // The owner's own sorting; watched folders (Prompt 8) are looked at from the moment it exists.
     private val sortingLazy = lazy { makeSorting(familyvault.core.AppContext(paths.root.toFile())).also { it.watch.start() } }
@@ -119,7 +121,8 @@ class ServerContext(
         },
         selfTest("requestChecks") {
             val (rejected, goodAllowed) = guard.selfCheck()
-            SelfTestResult("requestChecks", rejected == 3 && goodAllowed, rejected.toLong(), 3)
+            val bad = LocalhostGuard.BAD_CASES
+            SelfTestResult("requestChecks", rejected == bad && goodAllowed, rejected.toLong(), bad.toLong())
         },
         CoreSelfTests.tokenStrength(token),
         CoreSelfTests.noInternetLibraries(),
@@ -204,7 +207,10 @@ fun Application.familyVaultModule(ctx: ServerContext) {
             secFetchSite = req.headers["Sec-Fetch-Site"],
             queryToken = req.queryParameters["t"],
             cookieToken = req.cookies[ctx.guard.cookieName, CookieEncoding.RAW],
+            contentType = req.headers[HttpHeaders.ContentType],
         )
+        // Nothing the API answers is kept by the browser (Prompt 9).
+        if (path.startsWith("/api/")) r.header(HttpHeaders.CacheControl, "no-store")
         when (decision) {
             LocalhostGuard.Decision.Allow -> Unit
             is LocalhostGuard.Decision.SetCookieAndRedirect -> {

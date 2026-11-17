@@ -4,6 +4,21 @@ Version numbers are `1.0.<GitHub run number>`.
 
 ## Unreleased
 
+### Security — localhost protection (Prompt 9, part 1)
+- **The browser address no longer holds the session token.** The app opens the browser with a
+  one-time launch code that works once, within two minutes, and is traded for the session
+  cookie. An address left in the browser's history (or seen in the list of running programs)
+  opens nothing. The token itself stays in memory only.
+- **Stricter request checks**, on every route: a page of another program on 127.0.0.1
+  (`Sec-Fetch-Site: same-site`; cookies do not tell ports apart) is refused; the API answers
+  only the app's own page; only GET, HEAD and POST are accepted (no CORS: a preflight is
+  refused and no answer carries an Access-Control header); a change (POST) needs the app's own
+  Origin and a JSON body, so a plain form on another page cannot send one.
+- Every API answer says `Cache-Control: no-store`.
+- Diagnostics "requestChecks" now sends 9 bad requests (was 3) and two good ones.
+- Tests: launch code used once, expired, the token refused in an address, another port's page,
+  preflight, plain form, no CORS header; the server stops listening when the app quits.
+
 ### Added — export (Prompt 8, part 8)
 - **Settings › Save a report:** "Save a summary…" writes a text file of counts only (sorting,
   duplicates, Holding area, junk finder, photo clean-up) and "Save the duplicate plan (CSV)…" a

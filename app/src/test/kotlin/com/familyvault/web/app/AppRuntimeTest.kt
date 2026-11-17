@@ -6,6 +6,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
@@ -68,6 +69,25 @@ class AppRuntimeTest {
             val home = LoopbackHttp.get(rt.port, "/", cookie)
             assertEquals(200, home.status)
             assertTrue(home.body.contains("<div id=\"root\">"))
+            // Prompt 9: the address holds a one-time code, never the session token.
+            val code = address.substringAfter("?t=")
+            assertFalse(cookie.endsWith(code), "the address must not hold the session token")
+            assertEquals(401, LoopbackHttp.get(rt.port, "/?t=$code").status, "a used address opens nothing")
         }
+    }
+
+    @Test
+    fun `the server stops when the app quits`() {
+        val paths = AppPaths(Files.createTempDirectory("fv-app-test").resolve("FamilyVaultWeb"))
+        val rt = (AppRuntime.start(paths) as AppRuntime.StartResult.Started).runtime
+        val port = rt.port
+        rt.close()
+        val refused = try {
+            java.net.Socket().use { it.connect(java.net.InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), port), 1_000) }
+            false
+        } catch (_: java.io.IOException) {
+            true
+        }
+        assertTrue(refused, "nothing listens on the app's port after Quit")
     }
 }

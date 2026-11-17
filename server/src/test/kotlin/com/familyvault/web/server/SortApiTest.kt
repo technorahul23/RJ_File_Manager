@@ -206,6 +206,7 @@ class SortApiTest {
     fun `sorting routes need the app's own page and token`() = sortApp { _ ->
         val noToken = client.post("/api/sort/start") {
             header(HttpHeaders.Host, ownHost)
+            header(HttpHeaders.Origin, "http://$ownHost")
             contentType(ContentType.Application.Json)
             setBody("{}")
         }

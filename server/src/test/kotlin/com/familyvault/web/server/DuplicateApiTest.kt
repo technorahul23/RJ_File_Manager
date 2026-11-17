@@ -241,6 +241,7 @@ class DuplicateApiTest {
     fun `duplicate routes need the app's own page and token`() = dupApp { _ ->
         val noToken = client.post("/api/duplicates/find") {
             header(HttpHeaders.Host, ownHost)
+            header(HttpHeaders.Origin, "http://$ownHost")
             contentType(ContentType.Application.Json)
             setBody("{}")
         }
