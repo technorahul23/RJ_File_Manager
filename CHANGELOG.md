@@ -4,6 +4,17 @@ Version numbers are `1.0.<GitHub run number>`.
 
 ## Unreleased
 
+### Added — export (Prompt 8, part 8)
+- **Settings › Save a report:** "Save a summary…" writes a text file of counts only (sorting,
+  duplicates, Holding area, junk finder, photo clean-up) and "Save the duplicate plan (CSV)…" a
+  spreadsheet file with one row per group of copies: group number, kind, files, files ticked
+  to remove, bytes to free, lowest % alike. **No file names, folders or paths** in either (CLAUDE.md
+  rule 5; owner, 17 Nov 2026). Each goes to a folder picked with the folder window; an existing
+  file is never written over (`… 2.txt`). The words are in `report-messages.properties` (Hindi
+  later as a second file).
+- Three Diagnostics lines: exportSummary, exportCsv, exportNoNames.
+- Tests: `ExportApiTest`.
+
 ### Added — rename templates (Prompt 8, part 7)
 - **Settings › Folders and heads › Names of sorted files:** the owner writes the pattern for the
   names of sorted copies with parts in curly brackets: `{date}`, `{year}`, `{month}`, `{head}`,

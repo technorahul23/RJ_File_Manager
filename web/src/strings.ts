@@ -908,6 +908,15 @@ export const en = {
   check_renameNoNumbers: 'Names: long numbers found in names (should be none)',
   check_renameKeepsCopied: 'Names: a copied file keeps its name',
 
+  exportTitle: 'Save a report',
+  exportIntro: 'Save a summary of what Family Vault has done (numbers only), or the duplicate plan as a spreadsheet file (one row per group of copies: its kind, how many files, how many ticked, space to free, % alike). Neither has file names, folders or anything from your documents in it. You choose the folder.',
+  exportSummary: 'Save a summary…',
+  exportDuplicates: 'Save the duplicate plan (CSV)…',
+  exportSaved: 'Saved as {name} in {folder}.',
+  check_exportSummary: 'Report: the summary has its five parts',
+  check_exportCsv: 'Report: the duplicate plan has one row per group',
+  check_exportNoNames: 'Report: file or folder names found in the saved files (should be none)',
+
   notFoundTitle: 'Page not found',
   notFoundBody: 'This page does not exist.',
   goHome: 'Go to Home',
