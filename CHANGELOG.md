@@ -4,6 +4,20 @@ Version numbers are `1.0.<GitHub run number>`.
 
 ## Unreleased
 
+### Security — the reading lists are sealed (Prompt 9, part 6)
+- The reading job's lists (`jobs/reading/queue.jsonl`, `reads.jsonl`, `read-fully.txt`,
+  `not-needed.txt`) and the unlocked copies' index (`unlocked/index.txt`) held file paths,
+  sizes and dates as plain text in the app's data folder (the phone review's I3). **Each line
+  is now sealed on its own** (`~` + AES-GCM under a key from the key ring, so the recovery
+  passphrase opens it too). The lists stay append-only.
+- Lines written before this change are still read as they are; they are never rewritten or
+  deleted (rule 6). A sealed line that does not open (a wrong key) is skipped and left in the
+  file. Plain lines leave the lists as the reading job rewrites its queue and as files are read
+  again.
+- A line cut off by a crash is ended before the next one is added, so it spoils only itself
+  (phone review A12).
+- One Diagnostics line: listsSealed (5 steps). Test: `SealedListTest`.
+
 ### Security — lock after idle and "Hide previews" (Prompt 9, part 5)
 - **Settings › Lock after idle:** after some minutes without a click or key press (1 to 240,
   default 10), Family Vault locks and the page shows only the lock screen. **Owner's decision

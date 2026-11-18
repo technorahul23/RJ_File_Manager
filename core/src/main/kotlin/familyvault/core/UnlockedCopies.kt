@@ -1,7 +1,8 @@
 // Copied from Family Vault vault/src/main/java/com/familyvault/app/UnlockedCopies.kt at commit ae75b70;
 // changes: package name; android Context -> AppContext; PdfBox-Android -> PDFBox 3
 // (Loader.loadPDF(RandomAccessReadBuffer)); temp.renameTo(target) -> target.replaceFrom(temp) when
-// re-sealing.
+// re-sealing. Prompt 9 (PC): each index line can be sealed ([LineSeal]; the index holds the
+// original's path); lines written before stay readable.
 package familyvault.core
 
 import org.apache.pdfbox.Loader
@@ -40,7 +41,7 @@ import javax.crypto.spec.SecretKeySpec
  * index.txt (one line per copy, the last one for a path wins): id, SHA-256, pages, size and
  * last-modified time of the original, original path. In app storage only, never reported.
  */
-class UnlockedCopies(private val dir: File, private val box: SecretBox) {
+class UnlockedCopies(private val dir: File, private val box: SecretBox, private val lines: LineSeal = LineSeal.Plain) {
 
     class Copy(val id: String, val sha256: String, val pages: Int, val size: Long, val modified: Long, val path: String)
 
@@ -89,7 +90,8 @@ class UnlockedCopies(private val dir: File, private val box: SecretBox) {
             if (!temp.renameTo(target)) throw IOException("could not keep the copy")
             if (!verify(id, fingerprint, pages)) throw IOException("the copy did not read back")
             FileOutputStream(index, true).use {
-                it.write("$id\t$fingerprint\t$pages\t${original.length()}\t${original.lastModified()}\t${original.path}\n".toByteArray(Charsets.UTF_8))
+                val line = "$id\t$fingerprint\t$pages\t${original.length()}\t${original.lastModified()}\t${original.path}"
+                it.write((lines.seal(line) + "\n").toByteArray(Charsets.UTF_8))
             }
             true
         } catch (e: Exception) {
@@ -202,7 +204,8 @@ class UnlockedCopies(private val dir: File, private val box: SecretBox) {
     private fun all(): Map<String, Copy> {
         val out = linkedMapOf<String, Copy>()
         if (!index.exists()) return out
-        index.forEachLine { line ->
+        index.forEachLine { raw ->
+            val line = lines.open(raw) ?: return@forEachLine
             val p = line.split('\t', limit = 6)
             if (p.size == 6) {
                 out[p[5]] = Copy(p[0], p[1], p[2].toIntOrNull() ?: 0, p[3].toLongOrNull() ?: -1, p[4].toLongOrNull() ?: -1, p[5])

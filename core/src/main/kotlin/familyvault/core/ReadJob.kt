@@ -44,6 +44,11 @@ class ReadJob(
     private val board: JobBoard? = null,
     /** Password PDFs: saved passwords to try and where the unlocked copy goes. Null: they stay locked. */
     private val unlock: PdfUnlock? = null,
+    /**
+     * Prompt 9: how each line of the lists is kept (the queue, the outcomes, the owner's
+     * answers hold file paths). The app seals them; lines written before stay readable.
+     */
+    private val lines: LineSeal = LineSeal.Plain,
     /** Documents read at the same time. */
     private val workers: Int = reader.ocr.lane?.limit ?: 1,
     /** "Skip books" limits; null reads every page of every PDF. */
@@ -192,7 +197,7 @@ class ReadJob(
             }
             // Fewest pages first; equal ones keep their order.
             val sorted = items.sortedBy { it.pages }
-            writeAtomically(queueFile, sorted.joinToString("") { it.toLine() })
+            writeAtomically(queueFile, sorted.joinToString("") { lines.seal(it.toLine().trimEnd('\n')) + "\n" })
             partsDir.mkdirs()
             saveState(
                 JSONObject().put(PHASE, if (sorted.isEmpty()) DONE else READING)
@@ -388,7 +393,7 @@ class ReadJob(
         val status = (result as ReadResult.Finished).status
         val record = ReadRecord(status, item.type, tally, size, modified, item.source, path)
         synchronized(lock) {
-            FileOutputStream(readsFile, true).use { it.write((toLine(record)).toByteArray(Charsets.UTF_8)) }
+            appendLine(readsFile, lines.seal(toLine(record).trimEnd('\n')))
             recordsLocked()[path] = record
             partFile(path).delete()
             livePages.addAndGet(-counted)
@@ -422,7 +427,7 @@ class ReadJob(
     fun readFully(path: String) {
         synchronized(answerLock) {
             dir.mkdirs()
-            if (path !in readFullyPaths()) FileOutputStream(readFullyFile, true).use { it.write((path + "\n").toByteArray(Charsets.UTF_8)) }
+            if (path !in readFullyPaths()) appendLine(readFullyFile, lines.seal(path))
         }
     }
 
@@ -430,15 +435,15 @@ class ReadJob(
     fun skipNotNeeded(path: String) {
         synchronized(answerLock) {
             dir.mkdirs()
-            if (path !in notNeededPaths()) FileOutputStream(notNeededFile, true).use { it.write((path + "\n").toByteArray(Charsets.UTF_8)) }
+            if (path !in notNeededPaths()) appendLine(notNeededFile, lines.seal(path))
         }
     }
 
     private fun readFullyPaths(): Set<String> =
-        if (readFullyFile.exists()) readFullyFile.readLines().filter { it.isNotEmpty() }.toSet() else emptySet()
+        if (readFullyFile.exists()) readFullyFile.readLines().mapNotNull { lines.open(it) }.filter { it.isNotEmpty() }.toSet() else emptySet()
 
     private fun notNeededPaths(): Set<String> =
-        if (notNeededFile.exists()) notNeededFile.readLines().filter { it.isNotEmpty() }.toSet() else emptySet()
+        if (notNeededFile.exists()) notNeededFile.readLines().mapNotNull { lines.open(it) }.filter { it.isNotEmpty() }.toSet() else emptySet()
 
     // ---------------------------------------------------------------- results
 
@@ -492,7 +497,7 @@ class ReadJob(
     private fun recordsLocked(): LinkedHashMap<String, ReadRecord> {
         cache?.let { return it }
         val out = LinkedHashMap<String, ReadRecord>()
-        if (readsFile.exists()) readsFile.forEachLine { line -> parseLine(line)?.let { out[it.path] = it } }
+        out.putAll(readRecords(readsFile, lines))
         cache = out
         return out
     }
@@ -505,13 +510,13 @@ class ReadJob(
             raf.seek(readsAt)
             val bytes = ByteArray((raf.length() - readsAt).toInt())
             raf.readFully(bytes)
-            for (line in String(bytes, Charsets.UTF_8).lineSequence()) parseLine(line)?.let { out += it.path }
+            for (line in String(bytes, Charsets.UTF_8).lineSequence()) lines.open(line)?.let(::parseLine)?.let { out += it.path }
         }
         return out
     }
 
     private fun queue(): List<Item> =
-        if (queueFile.exists()) queueFile.readLines().filter { it.isNotEmpty() }.mapNotNull { Item.parse(it) } else emptyList()
+        if (queueFile.exists()) queueFile.readLines().filter { it.isNotEmpty() }.mapNotNull { lines.open(it)?.let(Item::parse) } else emptyList()
 
     private fun loadState(): JSONObject? = try {
         if (stateFile.exists()) JSONObject(stateFile.readText()) else null
@@ -534,6 +539,21 @@ class ReadJob(
 
     private fun savePart(path: String, part: Part) {
         runCatching { writeAtomically(partFile(path), part.toJson().toString()) }
+    }
+
+    /**
+     * Adds one line. A line cut off by a crash is ended first, so it spoils only itself and not
+     * the record written after it (phone review A12).
+     */
+    private fun appendLine(file: File, line: String) {
+        file.parentFile?.mkdirs()
+        val endsOpen = file.isFile && file.length() > 0 && java.io.RandomAccessFile(file, "r").use { raf ->
+            raf.seek(raf.length() - 1)
+            raf.read() != '\n'.code
+        }
+        FileOutputStream(file, true).use { out ->
+            out.write(((if (endsOpen) "\n" else "") + line + "\n").toByteArray(Charsets.UTF_8))
+        }
     }
 
     private fun writeAtomically(target: File, text: String) {
@@ -589,6 +609,13 @@ class ReadJob(
                     o.optString("source"), o.getString("path")
                 )
             }.getOrNull()
+        }
+
+        /** Every outcome in [file] (reads.jsonl), the last line per path winning. Lines that do not open are skipped. */
+        fun readRecords(file: File, lines: LineSeal): LinkedHashMap<String, ReadRecord> {
+            val out = LinkedHashMap<String, ReadRecord>()
+            if (file.exists()) file.forEachLine { line -> lines.open(line)?.let(::parseLine)?.let { out[it.path] = it } }
+            return out
         }
 
         /** The app's own reading job, in the app data folder. */

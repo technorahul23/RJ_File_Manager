@@ -673,6 +673,7 @@ export const en = {
   reason_NOT_ON: 'The lock is not on.',
   reason_APP_LOCKED: 'Family Vault is locked.',
   reason_BAD_MINUTES: 'Choose between 1 and 240 minutes.',
+  check_listsSealed: "Reading lists: no file or folder name can be read in the app's own files",
   check_idleLock: 'Lock after idle: locks after the minutes, opens with the PIN, wrong tries wait',
   dupSetIntro: 'Choose how alike two files must be to count as duplicates, and which copy is suggested to keep.',
   dupImageLimit: 'Photos: alike at least {n}%',

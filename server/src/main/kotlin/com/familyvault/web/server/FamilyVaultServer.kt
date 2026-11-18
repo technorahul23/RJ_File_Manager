@@ -221,7 +221,9 @@ class ServerContext(
         // Password PDFs: a made-up locked statement is unlocked with its password and sorted as chosen.
         familyvault.core.PdfPasswordChecks.all() +
         // Lock after idle: a made-up clock; it locks after the minutes, opens with the PIN, makes wrong tries wait.
-        familyvault.core.AppLockChecks.all() + extraChecks
+        familyvault.core.AppLockChecks.all() +
+        // Sealed lists: the reading job's lists and the unlocked copies' index show no file or folder name on disk.
+        familyvault.core.SealedListChecks.all() + extraChecks
 
     companion object {
         fun appVersion(): String {

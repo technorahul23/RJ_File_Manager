@@ -123,11 +123,19 @@ class SortService(
     private val readDir = File(dataDir, "jobs/reading")
     private val readerLazy = lazy(makeReader)
     // Password PDFs (Prompt 9): saved passwords are tried, and an unlocked copy is kept sealed until sorted.
-    private val readJobLazy = lazy { ReadJob(readDir, readerLazy.value, board, unlock = StoredUnlock(pdfPasswords, copies), onFinished = ::onRead) }
+    /** Prompt 9: the reading job's lists hold file paths, so each line is sealed. */
+    private val readLines = LineSeal.Sealed(box(LineSeal.READ_LISTS_ALIAS))
+    private val readJobLazy = lazy {
+        ReadJob(readDir, readerLazy.value, board, unlock = StoredUnlock(pdfPasswords, copies), lines = readLines, onFinished = ::onRead)
+    }
     private val watchdog = Watchdog(board)
 
     /** Unlocked copies of password PDFs, sealed until a copy is made from them (T5). */
-    private val copies = UnlockedCopies(File(dataDir, "unlocked"), box(UnlockedCopies.KEY_ALIAS))
+    private val copies = UnlockedCopies(
+        File(dataDir, "unlocked"), box(UnlockedCopies.KEY_ALIAS),
+        // Prompt 9: the index holds each original's path, so its lines are sealed too.
+        LineSeal.Sealed(box(UnlockedCopies.KEY_ALIAS))
+    )
 
     /** Saved PDF passwords, sealed; tried first on later files from the same sender (T5). */
     val pdfPasswords = PdfPasswords(secret("pdf-passwords.bin"), box(PdfPasswords.KEY_ALIAS))
@@ -213,10 +221,7 @@ class SortService(
     /** The reading outcomes, without loading the text recognition just to look at them. */
     private fun readRecords(): Map<String, ReadRecord> {
         if (readJobLazy.isInitialized()) return readJobLazy.value.records()
-        val out = LinkedHashMap<String, ReadRecord>()
-        val file = File(readDir, "reads.jsonl")
-        if (file.exists()) file.forEachLine { line -> ReadJob.parseLine(line)?.let { out[it.path] = it } }
-        return out
+        return ReadJob.readRecords(File(readDir, "reads.jsonl"), readLines)
     }
 
     private fun savedRecords(): Collection<SavedFiles.Record> = job.saved.latest().first.values

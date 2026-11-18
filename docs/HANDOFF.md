@@ -18,6 +18,7 @@ Stacked like Prompt 8: each branch is cut from the one before, each PR points at
 | 3 | Recovery passphrase, Unlock, FVB1 backup and restore | `security/recovery` | 19 (→ 18) |
 | 4 | Password PDFs: type the password, saved unlocked | `security/password-pdfs` | 20 (→ 19) |
 | 5 | Lock after idle (app PIN), Hide previews switch | `security/lock-idle` | 21 (→ 20) |
+| 6 | Reading lists and unlocked-copies index sealed line by line | `security/sealed-lists` | 22 (→ 21) |
 
 Each passed `gradlew build proveOffline --offline -x :web:npmInstall` on this PC before its push.
 
@@ -38,10 +39,10 @@ Each passed `gradlew build proveOffline --offline -x :web:npmInstall` on this PC
 - Not for a PC: M6/A11 (no debug activity), A3 (no Play services), L1/L2 (no lock-screen
   notifications or FLAG_SECURE; "Hide previews" instead), A14, A24.
 - **Not done (say so to the owner):**
-  - The reading job's own lists (`jobs/reading/queue.jsonl`, `reads.jsonl`) and
-    `unlocked/index.txt` hold file paths, sizes and dates **unencrypted** in the app's data
-    folder (the phone review's I3). Document text, people, numbers, rules and the search index
-    are encrypted. Sealing those lists is a follow-up.
+  - (Done in part 6: the reading lists and `unlocked/index.txt` are sealed line by line.
+    Lines written before stay plain until the queue is rewritten or the file is read again.)
+    Still plain in the app's data folder: `jobs/board.json` and `jobs/reading/state.json`
+    (counts only) and the `parts/` files (named by a hash of the path; counts and a size/time key).
   - CI actions are pinned by version tag, not by commit (A6 part).
   - No generated word passphrase is offered (M5 "optional").
   - A15 (look-alike wording in Duplicates) was not re-checked here.
