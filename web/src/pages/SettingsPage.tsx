@@ -1,4 +1,5 @@
 import { Link } from '../Link';
+import { LockCard } from '../Lock';
 import { useHidePreviews } from '../Preview';
 import { t, type StringKey } from '../strings';
 import { useTheme, type ThemeChoice } from '../theme';
@@ -64,7 +65,10 @@ export function SettingsPage() {
           <input type="checkbox" checked={hidePreviews} onChange={(e) => setHidePreviews(e.target.checked)} />
           {t('hidePreviews')}
         </label>
+        <p className="hint">{t('hidePreviewsHint')}</p>
       </div>
+
+      <LockCard />
 
       <ExportCard />
 

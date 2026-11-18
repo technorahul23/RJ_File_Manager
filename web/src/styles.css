@@ -762,3 +762,15 @@ table.data tr.expanded td {
   align-items: center;
   gap: 6px;
 }
+
+/* Prompt 9: the "Hide previews" switch at the top, and the lock screen. */
+.topbar-toggle {
+  margin-left: auto;
+}
+.topbar-toggle[aria-pressed='true'] {
+  font-weight: 600;
+}
+.lock-screen {
+  max-width: 28rem;
+  margin: 10vh auto 0;
+}

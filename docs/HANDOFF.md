@@ -2,6 +2,67 @@
 
 Notes from one working session to the next. Newest first. Read `CLAUDE.md` first; it wins.
 
+## Prompt 9 (security and privacy): 5 pull requests, 18 Nov 2026
+
+**To continue:** the owner opens a fresh session for **review R2** (WEB_APP_BLUEPRINT.md). Parts
+3 and 5 change recovery and keys, so R2 must look at them before they are merged.
+
+### Where it stands
+
+Stacked like Prompt 8: each branch is cut from the one before, each PR points at the one before.
+
+| # | Part | Branch | PR |
+|---|---|---|---|
+| 1 | Localhost: one-time launch codes, stricter checks | `security/localhost` | 17 (→ 16) |
+| 2 | Crash and log text sanitiser | `security/sanitiser` | 18 (→ 17) |
+| 3 | Recovery passphrase, Unlock, FVB1 backup and restore | `security/recovery` | 19 (→ 18) |
+| 4 | Password PDFs: type the password, saved unlocked | `security/password-pdfs` | 20 (→ 19) |
+| 5 | Lock after idle (app PIN), Hide previews switch | `security/lock-idle` | 21 (→ 20) |
+
+Each passed `gradlew build proveOffline --offline -x :web:npmInstall` on this PC before its push.
+
+### Decisions taken (owner, 17 Nov 2026)
+
+1. **Password PDFs: the sorted copy is saved unlocked.** A setting keeps it locked instead.
+2. **Lock after idle is opened with a short app PIN** (6 to 12 digits); the recovery passphrase
+   opens it when the PIN is forgotten.
+
+### Findings of the phone app's two reviews, on the PC
+
+- Applied: H1 (replaced by the owner's choice: sorted copies are never encrypted), H2/A2
+  (Unlock), M1/A5/A8 (were already in the copied `KeyRing`/`Recovery`), M4/A9/L3 (sanitiser),
+  M5/A10 (16+ characters or 5+ words), A1 (DPAPI keys are set aside, never deleted: already in
+  `DpapiBox`), A4 (restore sets fresh data aside), A13 (out-of-memory caught), A16, A17, A19,
+  A21 (app lock), L7 (password list), A6 partly (CI already has `contents: read` and no
+  signing secrets).
+- Not for a PC: M6/A11 (no debug activity), A3 (no Play services), L1/L2 (no lock-screen
+  notifications or FLAG_SECURE; "Hide previews" instead), A14, A24.
+- **Not done (say so to the owner):**
+  - The reading job's own lists (`jobs/reading/queue.jsonl`, `reads.jsonl`) and
+    `unlocked/index.txt` hold file paths, sizes and dates **unencrypted** in the app's data
+    folder (the phone review's I3). Document text, people, numbers, rules and the search index
+    are encrypted. Sealing those lists is a follow-up.
+  - CI actions are pinned by version tag, not by commit (A6 part).
+  - No generated word passphrase is offered (M5 "optional").
+  - A15 (look-alike wording in Duplicates) was not re-checked here.
+
+### Not checked anywhere
+
+- The new screens were type-checked and built but **not clicked through in a browser**.
+- A real second Windows account or a second PC (the self-test drops the Windows keys in a
+  temporary folder instead); a real phone backup file; a real bank statement.
+- The packaged app's Java crash options on a real Java crash.
+
+### Things learned
+
+- Python in Git Bash writes CRLF in text mode: use `newline=''` (the `ed.py` helper in the
+  session scratchpad did). Heredocs in this Bash lose backslashes: write Kotlin with the Write tool.
+- A Ktor `intercept(Monitoring)` with try/catch catches route errors; rethrow Ktor's own
+  `BadRequestException` etc. or bad JSON turns into 500.
+- logback adds `%ex` by itself when a pattern has no throwable converter; a fresh
+  `LoggerContext` in a test needs `setMDCAdapter(LogbackMDCAdapter())`.
+- `reason_LOCKED` already meant "has a password"; the app lock uses `APP_LOCKED`.
+
 ## Prompt 8 (extra features): all 8 built, one pull request each, 17 Nov 2026
 
 **To continue:** nothing of Prompt 8 is left to build. Next is the owner's merging and checks

@@ -17,6 +17,8 @@ import { CleanupPage } from './pages/CleanupPage';
 import { SettingsDuplicatesPage } from './pages/MoreSettingsPages';
 import { SettingsBackupPage } from './pages/RecoveryPage';
 import { change, useLoad, type DemoState } from './api';
+import { LockGate } from './Lock';
+import { useHidePreviews } from './Preview';
 
 const NAV: { path: string; label: StringKey }[] = [
   { path: '/', label: 'navHome' },
@@ -85,7 +87,25 @@ function DemoBanner() {
   );
 }
 
+/** One click to hide previews while sharing the screen (Prompt 9). */
+function HidePreviewsButton() {
+  const [hidden, setHidden] = useHidePreviews();
+  return (
+    <button type="button" className="small topbar-toggle" aria-pressed={hidden} onClick={() => setHidden(!hidden)}>
+      {hidden ? t('previewsHiddenButton') : t('hidePreviewsButton')}
+    </button>
+  );
+}
+
 export function App() {
+  return (
+    <LockGate>
+      <Shell />
+    </LockGate>
+  );
+}
+
+function Shell() {
   const path = usePath();
   return (
     <>
@@ -108,6 +128,7 @@ export function App() {
             ))}
           </ul>
         </nav>
+        <HidePreviewsButton />
       </header>
       <DemoBanner />
       <main id="main">{pageFor(path)}</main>

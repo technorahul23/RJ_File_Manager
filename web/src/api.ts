@@ -227,6 +227,7 @@ export interface AiState {
 
 export async function getJson<T>(path: string): Promise<T> {
   const res = await fetch(path, { credentials: 'same-origin', cache: 'no-store' });
+  if (res.status === 423) window.dispatchEvent(new Event('fv-locked'));
   if (!res.ok) throw new Error(String(res.status));
   return (await res.json()) as T;
 }
@@ -239,6 +240,8 @@ export async function postJson<T>(path: string, body: unknown = {}): Promise<T> 
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
+  // "Lock after idle" (Prompt 9): the server answers 423 while locked; the lock screen takes over.
+  if (res.status === 423) window.dispatchEvent(new Event('fv-locked'));
   if (!res.ok) throw new Error(String(res.status));
   return (await res.json()) as T;
 }

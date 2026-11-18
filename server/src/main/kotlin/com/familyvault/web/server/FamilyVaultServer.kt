@@ -68,6 +68,22 @@ class ServerContext(
 
     @Volatile private var sortingLazy = newSorting()
 
+    /**
+     * "Lock after idle" (Prompt 9). Its PIN hash is sealed in the owner's own data with a key the
+     * recovery passphrase also opens. Made on the first request; when the lock is on, the app
+     * starts locked.
+     */
+    val appLock: familyvault.core.AppLock by lazy {
+        val data = paths.root.toFile()
+        val ring = familyvault.core.KeyRing(familyvault.core.KeyRing.fileFor(familyvault.core.AppContext(data))) {
+            familyvault.core.DpapiBox(it, java.io.File(data, "keys/dpapi"))
+        }
+        familyvault.core.AppLock(
+            familyvault.core.SealedJson(java.io.File(data, "secrets/app-lock.bin"), familyvault.core.RecoverableBox(familyvault.core.AppLock.KEY_ALIAS, ring)),
+            { ring.checkPassphrase(it) },
+        )
+    }
+
     /** The owner's own data, also while the demo is shown (recovery, Prompt 9). */
     val ownSorting: familyvault.core.SortService get() = sortingLazy.value
 
@@ -203,7 +219,9 @@ class ServerContext(
         // Recovery: the passphrase, Unlock without the Windows keys, a backup file on a "new PC".
         familyvault.core.RecoveryChecks.all() +
         // Password PDFs: a made-up locked statement is unlocked with its password and sorted as chosen.
-        familyvault.core.PdfPasswordChecks.all() + extraChecks
+        familyvault.core.PdfPasswordChecks.all() +
+        // Lock after idle: a made-up clock; it locks after the minutes, opens with the PIN, makes wrong tries wait.
+        familyvault.core.AppLockChecks.all() + extraChecks
 
     companion object {
         fun appVersion(): String {
@@ -282,7 +300,14 @@ fun Application.familyVaultModule(ctx: ServerContext) {
         // Nothing the API answers is kept by the browser (Prompt 9).
         if (path.startsWith("/api/")) r.header(HttpHeaders.CacheControl, "no-store")
         when (decision) {
-            LocalhostGuard.Decision.Allow -> Unit
+            LocalhostGuard.Decision.Allow -> {
+                // Prompt 9: while locked, only the lock's own questions are answered.
+                if (path.startsWith("/api/") && path !in LOCK_OPEN_ROUTES && ctx.appLock.isLocked()) {
+                    r.header(HttpHeaders.CacheControl, "no-store")
+                    call.respond(HttpStatusCode.Locked, ErrorDto("locked"))
+                    finish()
+                }
+            }
             is LocalhostGuard.Decision.SetCookieAndRedirect -> {
                 r.cookies.append(
                     Cookie(
@@ -349,6 +374,7 @@ fun Application.familyVaultModule(ctx: ServerContext) {
         RenameApi(ctx).install(this)
         ExportApi(ctx).install(this)
         RecoveryApi(ctx).install(this)
+        LockApi(ctx).install(this)
         get("/api/{...}") {
             call.respond(HttpStatusCode.NotFound, ErrorDto("notFound"))
         }

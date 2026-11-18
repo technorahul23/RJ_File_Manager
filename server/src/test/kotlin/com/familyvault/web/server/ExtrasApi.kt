@@ -44,6 +44,12 @@ class ExtrasApi(val root: File, val ctx: ServerContext, private val port: Int, p
         return r.bodyAsText()
     }
 
+    /** The answer's status only (Prompt 9: 423 while locked). */
+    suspend fun statusOf(path: String): HttpStatusCode = app.client.get(path) {
+        header(HttpHeaders.Host, ownHost)
+        header(HttpHeaders.Cookie, cookie)
+    }.status
+
     suspend fun post(path: String, body: String = "{}"): String {
         val r = app.client.post(path) {
             header(HttpHeaders.Host, ownHost)

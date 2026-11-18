@@ -4,6 +4,22 @@ Version numbers are `1.0.<GitHub run number>`.
 
 ## Unreleased
 
+### Security — lock after idle and "Hide previews" (Prompt 9, part 5)
+- **Settings › Lock after idle:** after some minutes without a click or key press (1 to 240,
+  default 10), Family Vault locks and the page shows only the lock screen. **Owner's decision
+  (17 Nov 2026): a short app PIN opens it** (6 to 12 digits; not all one digit, not counting up
+  or down). "Forgot the PIN?" opens it with the recovery passphrase. When the lock is on, the
+  app also starts locked. "Lock now" in Settings.
+- The server decides, not the page: only clicks and key presses sent by the page count as use
+  (background refreshes do not), and while locked every API route answers 423 except the
+  lock's own. The PIN is never stored: a salted PBKDF2-SHA256 hash (120,000 rounds) in a sealed
+  store whose key the recovery passphrase also opens. After 5 wrong PINs each try waits
+  (30 seconds, doubling, at most 15 minutes). Answers the phone app's review A21 (no app lock).
+- **"Hide previews"** now has a switch at the top of every page, for screen sharing (it was only
+  in Settings). Pictures and document text are not shown while it is on.
+- One Diagnostics line: idleLock (7 steps on a made-up clock).
+- Tests: `AppLockTest`, `LockApiTest`.
+
 ### Security — password PDFs (Prompt 9, part 4)
 - **Review › Check these › Password PDFs › Type password:** the owner types a PDF's password
   once. It is checked on that file, kept in the sealed password list (tried first on later files
