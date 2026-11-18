@@ -4,6 +4,13 @@ Version numbers are `1.0.<GitHub run number>`.
 
 ## Unreleased
 
+### Review R2 — independent security review
+- `docs/SECURITY_REVIEW.md`: 8 findings ranked by severity (1 high, 4 medium, 3 low) plus
+  smaller points, and what held up. Nothing fixed yet.
+- Proof tests `SecurityReviewR2Test` (app) and `SecurityReviewR2CoreTest` (core). Tests for
+  open findings are switched off with `@Disabled` until their fix; `R2-OK` (documents that
+  name a web address make no connection) runs.
+
 ### Security — the reading lists are sealed (Prompt 9, part 6)
 - The reading job's lists (`jobs/reading/queue.jsonl`, `reads.jsonl`, `read-fully.txt`,
   `not-needed.txt`) and the unlocked copies' index (`unlocked/index.txt`) held file paths,
