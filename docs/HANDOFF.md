@@ -22,6 +22,8 @@ in a fresh session), then follows `docs/OWNER_TEST_CHECKLIST.md`, then Prompt 11
   (`ReadJob.writeAtomically`), Tika type detection, and a per-file folder check in the
   duplicate finder. Not changed here (one topic per PR): candidates for a speed PR, measured
   with this test.
+- **Decision (owner, 18 Nov 2026):** the installed app keeps `-Xmx2g` for now. The performance
+  test (50,000 files, 2 processors) fit in 1.5 GB: peak heap 1,370 MB of 1,536 MB.
 - **Not checked:** the uninstall question window and "Remove my data" were never clicked
   (CI only tests the silent uninstall); "Start with Windows" in the installed app after a
   restart; the guide was type-checked, not clicked in a browser.
