@@ -458,6 +458,7 @@ class SortService(
         val aiOn = ai.on
         val groupOf = groups.load()?.groups.orEmpty().flatMap { g -> g.docs.map { it to g.name } }.toMap()
         val taken = hashSetOf<String>()
+        val nextNumber = hashMapOf<String, Int>()
         val rows = mutableListOf<Row>()
         val seen = hashSetOf<String>()
         for (r in latestResults().values.toList()) {
@@ -485,7 +486,7 @@ class SortService(
                 rows += if (failures.size >= SaveJob.MAX_TRIES) {
                     Row(r.path, r.key, RowState.CHECK, null, r, who, sure, COPY_FAILED, false, group)
                 } else {
-                    Row(r.path, r.key, RowState.READY, root?.let { preview(it, placed, taken) }, r, who, sure, "", false, group)
+                    Row(r.path, r.key, RowState.READY, root?.let { preview(it, placed, taken, nextNumber) }, r, who, sure, "", false, group)
                 }
             } else {
                 rows += Row(r.path, r.key, RowState.CHECK, null, r, who, confidence(r), whyNot(r), false)
@@ -515,15 +516,24 @@ class SortService(
     }
 
     /** The name the copy would get: `_2`, `_3` when taken on the disk or by an earlier row of this plan. */
-    private fun preview(root: File, r: Classifier.Result, taken: MutableSet<String>): String {
+    /**
+     * Where [r]'s copy would go: its name, or `name_2`, `name_3`… when that is taken on the disk
+     * or by an earlier row of this plan. Prompt 10: [nextNumber] remembers, per name, the number
+     * after the last one given, so 50,000 files that share a few names are not checked from
+     * `_2` each time (the answer is the same: a number skipped once stays taken in this plan).
+     */
+    private fun preview(root: File, r: Classifier.Result, taken: MutableSet<String>, nextNumber: MutableMap<String, Int>): String {
         val dir = File(root, SaveJob.safePath(r.folder!!))
         val name = SaveJob.safeName(r.fileName!!)
         val dot = name.lastIndexOf('.')
         val stem = if (dot > 0) name.substring(0, dot) else name
         val ext = if (dot > 0) name.substring(dot) else ""
-        var file = File(dir, name)
-        var n = 2
+        val base = File(dir, name).path.lowercase()
+        val start = nextNumber[base]
+        var n = start ?: 2
+        var file = if (start == null) File(dir, name) else File(dir, "${stem}_${n++}$ext")
         while (file.exists() || !taken.add(file.path.lowercase())) file = File(dir, "${stem}_${n++}$ext")
+        nextNumber[base] = n
         return file.path
     }
 

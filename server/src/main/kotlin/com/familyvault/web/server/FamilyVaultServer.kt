@@ -139,6 +139,12 @@ class ServerContext(
         if (old != null && old !== service) old.close()
     }
 
+    /** The first-run guide on Home (Prompt 10). Keeps only "hidden" and "a run has finished". */
+    val guide = familyvault.core.FirstRunGuide(paths.settings.resolve(familyvault.core.FirstRunGuide.FILE_NAME).toFile())
+
+    /** "Start with Windows" (Prompt 10): off until the owner switches it on. */
+    val startup = familyvault.core.StartWithWindows()
+
     /** The daily scan and its Windows task (Prompt 8). */
     val schedule = familyvault.core.ScheduledScan(paths.root.toFile())
     private val scanning = java.util.concurrent.atomic.AtomicBoolean(false)
@@ -223,7 +229,9 @@ class ServerContext(
         // Lock after idle: a made-up clock; it locks after the minutes, opens with the PIN, makes wrong tries wait.
         familyvault.core.AppLockChecks.all() +
         // Sealed lists: the reading job's lists and the unlocked copies' index show no file or folder name on disk.
-        familyvault.core.SealedListChecks.all() + extraChecks
+        familyvault.core.SealedListChecks.all() +
+        // Prompt 10: the first-run guide's five steps, and "Start with Windows" on a stand-in registry.
+        listOf(familyvault.core.FirstRunGuide.check(), familyvault.core.StartWithWindows.check()) + extraChecks
 
     companion object {
         fun appVersion(): String {
@@ -377,6 +385,7 @@ fun Application.familyVaultModule(ctx: ServerContext) {
         ExportApi(ctx).install(this)
         RecoveryApi(ctx).install(this)
         LockApi(ctx).install(this)
+        GuideApi(ctx).install(this)
         get("/api/{...}") {
             call.respond(HttpStatusCode.NotFound, ErrorDto("notFound"))
         }

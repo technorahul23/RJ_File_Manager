@@ -2,6 +2,30 @@
 
 Notes from one working session to the next. Newest first. Read `CLAUDE.md` first; it wins.
 
+## Prompt 10 (installer and performance): one pull request, 18 Nov 2026
+
+**To continue:** the owner reviews the PR (the uninstall step touches deletion: ask for a review
+in a fresh session), then follows `docs/OWNER_TEST_CHECKLIST.md`, then Prompt 11 with the notes.
+
+- Branch `release/prompt-10`, cut from `review/r2-security` (stacked like before).
+- Installer: `.msi` via jpackage with `--resource-dir app/src/packaging/windows`. `main.wxs` there is
+  OpenJDK 21's own file plus two custom actions (`FvAskAboutData`, `FvQuietCleanup`) that run
+  `Family Vault.exe --uninstall [--quiet]` before RemoveFiles, only for a real removal (not an
+  upgrade). If a newer JDK 21 changes its `main.wxs`, compare and copy the changes in.
+- `Uninstall.kt` (app): the steps and the two Swing windows; `StartWithWindows.kt` and
+  `FirstRunGuide.kt` (core); `GuideRoutes.kt` (server, `/api/guide`, `/api/startup`);
+  `/api/export/diagnostics` in `ExportRoutes.kt`; web `FirstRunGuide.tsx`, `StartupCard.tsx`.
+- Performance test: `core/src/test/kotlin/familyvault/core/perf/PerformanceTest.kt`, task
+  `:core:perfTest` (`-PperfFiles=2000` for a quick look, `-PperfJfr=<file>` to profile).
+  Profile on this PC (2,000 files): time goes to reading sealed settings again for every file
+  (`SealedJson.load`, file checks), the reading job's per-file checkpoint rewrite
+  (`ReadJob.writeAtomically`), Tika type detection, and a per-file folder check in the
+  duplicate finder. Not changed here (one topic per PR): candidates for a speed PR, measured
+  with this test.
+- **Not checked:** the uninstall question window and "Remove my data" were never clicked
+  (CI only tests the silent uninstall); "Start with Windows" in the installed app after a
+  restart; the guide was type-checked, not clicked in a browser.
+
 ## Prompt 9 (security and privacy): 5 pull requests, 18 Nov 2026
 
 **To continue:** the owner opens a fresh session for **review R2** (WEB_APP_BLUEPRINT.md). Parts

@@ -4,6 +4,8 @@ import { useHidePreviews } from '../Preview';
 import { t, type StringKey } from '../strings';
 import { useTheme, type ThemeChoice } from '../theme';
 import { ExportCard } from '../ExportCard';
+import { GuideCard } from '../FirstRunGuide';
+import { StartupCard } from '../StartupCard';
 
 const SORTING: { to: string; title: StringKey; hint: StringKey }[] = [
   { to: '/settings/folders', title: 'settingsFolders', hint: 'settingsFoldersHint' },
@@ -68,9 +70,13 @@ export function SettingsPage() {
         <p className="hint">{t('hidePreviewsHint')}</p>
       </div>
 
+      <StartupCard />
+
       <LockCard />
 
       <ExportCard />
+
+      <GuideCard />
 
       <div className="card row">
         <div>

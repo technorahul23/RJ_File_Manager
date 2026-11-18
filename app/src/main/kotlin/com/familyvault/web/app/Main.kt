@@ -13,6 +13,10 @@ fun main(args: Array<String>) {
     if (args.contains("--self-test")) {
         exitProcess(selfTest(args))
     }
+    // Prompt 10: run by the Windows uninstaller. Asks about the data; never starts the app.
+    if (args.contains(Uninstall.FLAG)) {
+        exitProcess(Uninstall.main(args))
+    }
 
     val paths = AppPaths.default().ensureCreated()
     // Must be set before the first log line, so logback writes into the app data folder.
@@ -20,6 +24,8 @@ fun main(args: Array<String>) {
 
     // Started by Windows' daily task (Prompt 8): scan quietly, then quit, unless the owner opens it meanwhile.
     val scheduled = args.contains(familyvault.core.ScheduledScan.FLAG)
+    // Prompt 10: started by "Start with Windows": the tray icon only, no browser window.
+    val background = args.contains(familyvault.core.StartWithWindows.FLAG)
     val runtime = when (val result = AppRuntime.start(paths, FolderDialog.orNull(), scheduled)) {
         is AppRuntime.StartResult.AlreadyRunning -> exitProcess(0) // the first copy opens the browser, or scans
         is AppRuntime.StartResult.Started -> result.runtime
@@ -47,7 +53,7 @@ fun main(args: Array<String>) {
             runtime.server.context.runScheduledScan()
             if (!opened.get()) quit()
         }, "scheduled-scan").apply { isDaemon = true; start() }
-    } else {
+    } else if (!background) {
         open()
     }
     // The web server's threads keep the app running until "Quit".

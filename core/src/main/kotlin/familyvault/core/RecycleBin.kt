@@ -45,7 +45,30 @@ object RecycleBin {
      * Recycle Bin not switched off (for the PC, the user or this drive), and the file smaller
      * than what this drive's Recycle Bin may hold. Anything that cannot be found out is a "no".
      */
-    fun canTake(file: File): Boolean {
+    fun canTake(file: File): Boolean = canTake(file, file.length())
+
+    /**
+     * Prompt 10 ("Remove my data" when the app is uninstalled): moves the folder [dir] and all
+     * it holds to the Recycle Bin in one step, so it can be put back from there. False, and
+     * nothing done, when the Recycle Bin might not take all of it (the same checks as [canTake],
+     * on the folder's total size). Never used on the owner's own files.
+     */
+    fun moveFolderTo(dir: File): Boolean {
+        if (!dir.isDirectory) return false
+        val bytes = runCatching { dir.walkTopDown().filter { it.isFile }.sumOf { it.length() } }.getOrNull() ?: return false
+        if (!canTake(dir, bytes)) return false
+        return try {
+            FileUtils.getInstance().moveToTrash(dir)
+            !dir.exists()
+        } catch (e: Exception) {
+            false
+        } catch (e: LinkageError) {
+            false
+        }
+    }
+
+    /** [canTake] for [bytes] on the drive of [file]. */
+    private fun canTake(file: File, bytes: Long): Boolean {
         if (!isWindows) return false
         return try {
             if (!FileUtils.getInstance().hasTrash()) return false
@@ -71,7 +94,7 @@ object RecycleBin {
                 File(root).totalSpace / 50
             }
             // Half the limit, to leave room for doubt.
-            file.length() <= limit / 2
+            bytes <= limit / 2
         } catch (e: Exception) {
             false
         } catch (e: LinkageError) {

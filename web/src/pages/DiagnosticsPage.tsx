@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { change, useLoad, type DemoState } from '../api';
+import { change, postJson, useLoad, type DemoState } from '../api';
 import { Link } from '../Link';
 import { checkLabel, reasonText, t, type StringKey } from '../strings';
 
@@ -113,10 +113,43 @@ export function DiagnosticsPage() {
             <p className="hint">{t('diagnosticsVersion', { version: state.data.version })}</p>
           </>
         )}
-        <button type="button" onClick={() => void run()} disabled={state.kind === 'loading'}>
-          {t('diagnosticsRun')}
-        </button>
+        <div className="actions">
+          <button type="button" onClick={() => void run()} disabled={state.kind === 'loading'}>
+            {t('diagnosticsRun')}
+          </button>
+          <SaveReportButton />
+        </div>
       </div>
     </section>
+  );
+}
+
+/**
+ * Prompt 10: "Save report". The checks run again and are saved as a text file, counts only, in
+ * a folder picked with the folder window. For the owner to send after a test.
+ */
+function SaveReportButton() {
+  const [message, setMessage] = useState('');
+  const [waiting, setWaiting] = useState(false);
+  const save = async () => {
+    setWaiting(true);
+    setMessage('');
+    try {
+      const r = await postJson<{ ok: boolean; reason: string; fileName: string; folder: string }>('/api/export/diagnostics');
+      if (r.ok) setMessage(t('exportSaved', { name: r.fileName, folder: r.folder }));
+      else if (r.reason !== 'CANCELLED') setMessage(reasonText(r.reason));
+    } catch {
+      setMessage(reasonText('FAILED'));
+    }
+    setWaiting(false);
+  };
+  return (
+    <>
+      <button type="button" className="primary" disabled={waiting} onClick={() => void save()}>
+        {t('diagnosticsSave')}
+      </button>
+      {waiting && <span className="hint">{t('selectFolderWaiting')}</span>}
+      {message && <p role="status">{message}</p>}
+    </>
   );
 }

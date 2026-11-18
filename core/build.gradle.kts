@@ -66,4 +66,27 @@ tasks.test {
     useJUnitPlatform()
     // A failed test shows its message and line in the GitHub build log (test data is made up).
     testLogging { events("failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
+    // The performance test runs on its own (perfTest below).
+    filter { excludeTestsMatching("familyvault.core.perf.*") }
+}
+
+// Prompt 10: the performance test. 50,000 made-up files, timed through the app's own steps, with
+// the Java heap capped at 1.5 GB so a run that needs more fails. The numbers (counts, times and
+// memory only) go to build/reports/performance/performance.md. A smaller run for a quick look:
+// gradlew :core:perfTest -PperfFiles=2000
+val perfTest by tasks.registering(Test::class) {
+    group = "verification"
+    description = "Times list, hash, read and plan on 50,000 made-up files with a 1.5 GB memory limit."
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    useJUnitPlatform()
+    filter { includeTestsMatching("familyvault.core.perf.*") }
+    maxHeapSize = "1536m"
+    jvmArgs("-XX:MaxMetaspaceSize=256m")
+    // -PperfJfr=<file>: also records where the time goes (Java Flight Recorder), to look into it.
+    (findProperty("perfJfr") as String?)?.let { jvmArgs("-XX:StartFlightRecording=filename=$it,settings=profile") }
+    systemProperty("fv.perf.files", (findProperty("perfFiles") as String?) ?: "50000")
+    systemProperty("fv.perf.report", layout.buildDirectory.file("reports/performance/performance.md").get().asFile.absolutePath)
+    outputs.upToDateWhen { false }
+    testLogging { events("passed", "failed"); showStandardStreams = true; exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }

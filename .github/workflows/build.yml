@@ -5,6 +5,11 @@ name: Build
 on:
   push:
   workflow_dispatch:
+    inputs:
+      performance:
+        description: 'Also run the performance test (50,000 made-up files; about an hour)'
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -79,9 +84,48 @@ jobs:
 
       - name: Check the installer was built
         run: |
-          $files = @(Get-ChildItem app/build/installer/*.exe -ErrorAction SilentlyContinue)
+          $files = @(Get-ChildItem app/build/installer/*.msi -ErrorAction SilentlyContinue)
           if ($files.Count -eq 0) { throw "No installer was built" }
-          $files | ForEach-Object { "{0}: {1:N0} MB" -f $_.Name, ($_.Length / 1MB) }
+          $files | ForEach-Object { "{0}: {1:N1} MB" -f $_.Name, ($_.Length / 1MB) }
+          $files | ForEach-Object { "Installer **{0}**: {1:N1} MB" -f $_.Name, ($_.Length / 1MB) } | Add-Content $env:GITHUB_STEP_SUMMARY
+
+      # Prompt 10: the real installer, installed and removed on the build machine, silently.
+      # Made-up data only: one marker file in the app data folder and a stand-in
+      # "Start with Windows" entry. A silent uninstall must remove the entry and keep the data.
+      - name: Install, check and remove the installer
+        run: |
+          $msi = (Get-ChildItem app/build/installer/*.msi)[0].FullName
+          $log = Join-Path $env:RUNNER_TEMP "install.log"
+          $p = Start-Process msiexec.exe -ArgumentList "/i `"$msi`" /qn /l*v `"$log`"" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Get-Content $log -Tail 40; throw "Install failed (exit code $($p.ExitCode))" }
+          $apps = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall"
+          $entry = Get-ChildItem $apps | Get-ItemProperty | Where-Object { $_.DisplayName -eq "Family Vault" } | Select-Object -First 1
+          if (-not $entry) { throw "Family Vault is not in the list of installed apps" }
+          $exe = Join-Path $entry.InstallLocation "Family Vault.exe"
+          if (-not (Test-Path $exe)) { throw "The installed program is missing" }
+          $menu = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs"
+          $lnk = Get-ChildItem $menu -Recurse -Filter "Family Vault.lnk" -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $lnk) { throw "No Start-menu entry" }
+          "Start-menu entry: $($lnk.Directory.Name)\$($lnk.Name)"
+          $report = Join-Path $env:RUNNER_TEMP "installed-self-test.txt"
+          $p = Start-Process -FilePath $exe -ArgumentList "--self-test", "--report=$report" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { if (Test-Path $report) { Get-Content $report }; throw "The installed app's self-test failed" }
+          "Installed app self-test: passed (English and Hindi text recognition included)"
+          $data = Join-Path $env:LOCALAPPDATA "FamilyVaultWeb"
+          New-Item -ItemType Directory -Force (Join-Path $data "settings") | Out-Null
+          Set-Content (Join-Path $data "settings\ci-marker.txt") "made up by the build"
+          $run = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
+          New-ItemProperty -Path $run -Name "Family Vault" -Value "`"$exe`" --background" -Force | Out-Null
+          $log2 = Join-Path $env:RUNNER_TEMP "uninstall.log"
+          $p = Start-Process msiexec.exe -ArgumentList "/x `"$msi`" /qn /l*v `"$log2`"" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Get-Content $log2 -Tail 40; throw "Uninstall failed (exit code $($p.ExitCode))" }
+          if (Test-Path $exe) { throw "The program is still there after the uninstall" }
+          if (-not (Test-Path (Join-Path $data "settings\ci-marker.txt"))) { throw "The uninstall removed the owner's data" }
+          $left = (Get-ItemProperty -Path $run -ErrorAction SilentlyContinue).PSObject.Properties.Name -contains "Family Vault"
+          if ($left) { throw "Start with Windows was not removed" }
+          if (-not (Select-String -Path $log2 -Pattern "FvQuietCleanup" -Quiet)) { throw "The uninstall step did not run" }
+          "Uninstall: program removed, data kept, Start with Windows removed"
+          Remove-Item -Recurse -Force $data
 
       - name: Upload the installer
         # GitHub's storage for downloads can be full (500 MB on a free private account, counted
@@ -92,7 +136,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: FamilyVault-1.0.${{ github.run_number }}-installer
-          path: app/build/installer/*.exe
+          path: app/build/installer/*.msi
           if-no-files-found: error
           # The installer is already compressed; kept 7 days to stay well inside the
           # account's storage limit (500 MB on a free private account).
@@ -109,3 +153,37 @@ jobs:
             */build/reports/tests/
             */build/test-results/
           retention-days: 3
+
+  # Prompt 10: the performance test. 50,000 made-up files of mixed types (5 % exact copies),
+  # timed through the app's own steps (list, read, sort, plan, duplicate hashes) with the Java
+  # memory capped at 1.5 GB. It takes a long time, so it runs on the main branch and when
+  # started by hand (Actions > Build > Run workflow), not on every push. The numbers (counts,
+  # times and memory only; no names) are on the run's summary page.
+  performance:
+    if: github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && inputs.performance)
+    runs-on: windows-latest
+    timeout-minutes: 240
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Performance test (50,000 made-up files, memory limit 1.5 GB)
+        run: ./gradlew :core:perfTest "-PversionCode=$env:VERSION_CODE" --console=plain
+
+      - name: Show the numbers on the summary page
+        if: always()
+        run: |
+          $r = "core/build/reports/performance/performance.md"
+          if (Test-Path $r) { Get-Content $r | Add-Content $env:GITHUB_STEP_SUMMARY; Get-Content $r }

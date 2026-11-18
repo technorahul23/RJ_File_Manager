@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { change, useLoad, type DupStatus, type JunkStatus, type SearchStatus, type Setup, type Status } from '../api';
 import { Destination, FolderList, TemplateChooser } from '../Folders';
+import { FirstRunGuide } from '../FirstRunGuide';
 import { duration, size } from '../format';
 import { Link } from '../Link';
 import { reasonText, t, type StringKey } from '../strings';
@@ -144,10 +145,16 @@ export function HomePage() {
         </p>
       )}
 
-      {cfg && !cfg.template && <TemplateChooser setup={cfg} onChanged={() => void setup.reload()} />}
+      <FirstRunGuide reloadKey={setup.data} />
+
+      {cfg && !cfg.template && (
+        <div id="home-template">
+          <TemplateChooser setup={cfg} onChanged={() => void setup.reload()} />
+        </div>
+      )}
 
       {cfg && (
-        <div className="two-columns">
+        <div className="two-columns" id="home-folders">
           <FolderList
             kind="scan"
             title="scanTitle"
@@ -160,7 +167,7 @@ export function HomePage() {
         </div>
       )}
 
-      <div className="card">
+      <div className="card" id="home-start">
         <div className="actions">
           <button
             type="button"

@@ -4,6 +4,39 @@ Version numbers are `1.0.<GitHub run number>`.
 
 ## Unreleased
 
+### Release ready — installer and performance (Prompt 10)
+- **Installer is now an `.msi`** (was `.exe`), with its own Java, for this Windows user only.
+  Start-menu entry "Family Vault" and a desktop shortcut. English and Hindi text recognition
+  data are inside (as before); the build page shows the installer's size.
+- **Start with Windows** (Settings): off until the owner ticks it. On: one entry in this user's
+  Windows "Run" list starts the app next to the clock at sign-in, without opening the browser
+  (`--background`).
+- **Uninstall keeps the data unless "Remove my data" is ticked.** The uninstaller runs the app
+  once with `--uninstall` (jpackage's WiX file with one added step,
+  `app/src/packaging/windows/main.wxs`): it always removes "Start with Windows" and the daily-scan
+  task, then asks. Ticked: the data folder goes to the **Recycle Bin** in one piece (never a
+  permanent delete), only when no file is in a Holding area, the app is closed and the Recycle Bin
+  can take it all; otherwise it is kept and the owner is told why. Not run when a newer version
+  replaces an older one. A silent uninstall keeps the data. New `RecycleBin.moveFolderTo` with
+  the same checks as for a file. Changes deletion: needs a review in a fresh session.
+- **First-run guide** on Home: 1) pick folders, 2) pick a template, 3) add family members,
+  4) set the recovery passphrase, 5) Find and sort, each ticked from the settings; "Hide this
+  guide"; Settings › Getting started guide shows it again.
+- **Settings › Diagnostics › Save report:** the checks as a text file, counts only.
+- **Performance test** `gradlew :core:perfTest`: 50,000 made-up files (text, PDF, Word, CSV, web
+  page, photo, mail, 20 scanned pages; 5 % exact copies), timed through the app's own list,
+  read, sort, plan and duplicate steps with the Java memory capped at 1.5 GB. In GitHub Actions
+  it runs on main and when started by hand (it takes long), with the numbers on the run's page.
+- **Faster plan:** the Review plan checked `name_2`, `name_3`… from the start for every file that
+  would get the same name, which grew with the square of the number of files. It now remembers
+  the next number per name (the same names as before; new test).
+- CI: installs the `.msi` silently, checks the Start-menu entry and runs the installed app's
+  self-test, then uninstalls silently and checks the data is kept and "Start with Windows" removed.
+- Two Diagnostics lines: firstRunGuide (5), startWithWindows (4). Tests: `UninstallTest`,
+  `GuideApiTest`, `ReleaseChecksTest`, one new `SortServiceTest`.
+- `docs/OWNER_TEST_CHECKLIST.md`: the owner's test, one step at a time, ending with
+  Settings › Diagnostics › Save report.
+
 ### Review R2 — independent security review
 - `docs/SECURITY_REVIEW.md`: 8 findings ranked by severity (1 high, 4 medium, 3 low) plus
   smaller points, and what held up. Nothing fixed yet.

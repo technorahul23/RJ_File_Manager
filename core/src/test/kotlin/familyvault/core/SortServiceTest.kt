@@ -69,6 +69,21 @@ class SortServiceTest {
     // ---------------------------------------------------------------- the plan
 
     @Test
+    fun `documents that would get the same name are numbered, skipping a name already on the disk`() = Env("same-name").use { env ->
+        val power = SortSamples.FILED.first { it.name == "power" }
+        val files = (1..6).map { i ->
+            File(env.docs, "power copy $i.txt").also { it.writeText(power.text); env.service.sortText(it, power.text) }
+        }
+        val first = File(env.row(files[0])!!.to!!)
+        val stem = first.nameWithoutExtension
+        val ext = first.extension
+        // A copy with the third number is already in the destination: it is skipped, never written over.
+        File(first.parentFile, "${stem}_3.$ext").apply { parentFile.mkdirs(); writeText("already here") }
+        val names = files.map { File(env.row(it)!!.to!!).name }.sorted()
+        assertEquals(listOf("$stem.$ext", "${stem}_2.$ext", "${stem}_4.$ext", "${stem}_5.$ext", "${stem}_6.$ext", "${stem}_7.$ext").sorted(), names)
+    }
+
+    @Test
     fun `a document for each default head with a rule is planned for that head`() = Env("heads").use { env ->
         val files = env.sortAll(SortSamples.FILED)
         for ((sample, file) in files) {

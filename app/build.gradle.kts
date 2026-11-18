@@ -123,16 +123,26 @@ val packageAppImage by tasks.registering(Exec::class) {
     )
 }
 
+/**
+ * Prompt 10: the Windows installer is an .msi. Start-menu entry ("Family Vault" group) and a
+ * desktop shortcut; installed for this Windows user only (no administrator needed). The
+ * installer file is jpackage's own with one addition (src/packaging/windows/main.wxs): when the
+ * app is removed, it asks whether to remove the owner's data, which is kept unless ticked.
+ * "Start with Windows" is a switch in the app's Settings, off until the owner turns it on.
+ */
 val packageInstaller by tasks.registering(Exec::class) {
     group = "distribution"
-    description = "Builds the Windows installer (.exe) from the app folder."
+    description = "Builds the Windows installer (.msi) from the app folder."
     dependsOn(packageAppImage)
     val dest = layout.buildDirectory.dir("installer")
+    val resources = layout.projectDirectory.dir("src/packaging/windows")
+    inputs.dir(resources)
     outputs.dir(dest)
     doFirst { delete(dest) }
     executable = jdkTool("jpackage")
     args(
-        "--type", "exe",
+        "--type", "msi",
+        "--resource-dir", resources.asFile.absolutePath,
         "--app-image", jpackageDir.get().dir(appName).asFile.absolutePath,
         "--name", appName,
         "--app-version", appVersion,

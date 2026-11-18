@@ -138,6 +138,27 @@ object Reports {
 
     fun fileStem(key: String, today: LocalDate = LocalDate.now()): String = w(key, today.toString())
 
+    /**
+     * Prompt 10, "Save report" in Diagnostics: every check's id, passed or not, and its counts.
+     * Counts only (rule 5), like the screen. For the owner to send after a test.
+     */
+    fun diagnostics(results: List<com.familyvault.web.core.SelfTestResult>, version: String, now: LocalDateTime = LocalDateTime.now()): String {
+        val out = StringBuilder()
+        fun line(text: String = "") = out.append(text).append("\r\n")
+        line(w("diagnostics.title"))
+        line(w("summary.version", version))
+        line(w("diagnostics.made", now.withNano(0).toString().replace('T', ' ')))
+        val rt = Runtime.getRuntime()
+        line(w("diagnostics.system", System.getProperty("java.version").orEmpty(), rt.availableProcessors(), size(rt.maxMemory())))
+        line(w("diagnostics.passed", results.count { it.passed }, results.size))
+        line(w("diagnostics.note"))
+        line()
+        for (r in results) {
+            line((if (r.passed) "PASS " else "FAIL ") + r.id + " " + r.count + (r.expected?.let { "/$it" } ?: ""))
+        }
+        return out.toString()
+    }
+
     /** [stem].[ext] in [folder], or `[stem] 2.[ext]` and on: never a file that is there. Written whole, then named. */
     fun save(folder: File, stem: String, ext: String, text: String): File {
         var f = File(folder, "$stem.$ext")
@@ -180,6 +201,9 @@ class ExportApi(private val ctx: ServerContext) {
     fun install(route: Route) = with(route) {
         post("/api/export/summary") {
             call.send(export("file.summary", "txt") { Reports.summary(ctx.sorting, ctx.version) })
+        }
+        post("/api/export/diagnostics") {
+            call.send(export("file.diagnostics", "txt") { Reports.diagnostics(com.familyvault.web.core.SelfTestRunner(ctx.selfTests()).runAll(), ctx.version) })
         }
         post("/api/export/duplicates") {
             call.send(export("file.duplicates", "csv") { Reports.duplicateCsv(ctx.sorting.duplicates.groups()) })

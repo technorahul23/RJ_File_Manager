@@ -552,6 +552,20 @@ export interface WatchState {
   looking: boolean;
 }
 
+/** Prompt 10: the first-run guide's five steps. */
+export interface Guide {
+  steps: { id: string; done: boolean; needed: boolean }[];
+  hidden: boolean;
+  allDone: boolean;
+}
+
+/** Prompt 10: "Start with Windows". */
+export interface Startup {
+  on: boolean;
+  pointsHere: boolean;
+  canSet: boolean;
+}
+
 export interface ScheduleState {
   exists: boolean;
   hour: number;

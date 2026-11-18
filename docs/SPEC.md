@@ -352,6 +352,24 @@ never saved; "Hide previews" is in Settings › Privacy.
 - Closing the browser does not stop the work; quitting the app pauses it; the next start
   continues from the last checkpoint.
 
+As built (Prompt 10), installing and the first run:
+- **Installer:** one `.msi` with its own Java, for this Windows user only (no administrator).
+  Start-menu entry "Family Vault" and a desktop shortcut. A newer installer replaces the older
+  version and keeps the data.
+- **Start with Windows:** a switch in Settings, **off** until the owner turns it on. On, Windows
+  starts the app at sign-in next to the clock, without opening the browser.
+- **Uninstall** (Windows Settings › Apps): removes "Start with Windows" and the daily-scan task,
+  then asks about the data with **Remove my data** unticked. Kept unless ticked. Ticked: the app
+  data folder goes to the Recycle Bin (never a permanent delete), and only when no file is in a
+  Holding area and the Recycle Bin can take it all. The owner's files, the sorted copies and the
+  Holding folders are never touched. A silent uninstall keeps the data.
+- **First-run guide** on Home: 1) pick folders, 2) pick a template, 3) add family members (not
+  needed for "Photos & media"), 4) set the recovery passphrase, 5) Find and sort. Each step is
+  ticked from the settings; "Hide this guide", and Settings shows it again.
+- **Diagnostics › Save report:** the checks as a text file, counts only, in a folder the owner picks.
+- **Performance test** (`gradlew :core:perfTest`): 50,000 made-up files, Java memory capped at
+  1.5 GB; on the main branch and when started by hand in GitHub Actions.
+
 ## 11. Extra features (after version 1 works)
 
 Junk finder (empty folders, zero-byte files, temp files, broken files, wrong extensions);
