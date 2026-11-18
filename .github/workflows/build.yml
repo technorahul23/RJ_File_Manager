@@ -14,8 +14,10 @@ on:
 permissions:
   contents: read
 
+# A newer push cancels an older push build of the same branch. A run started by hand (with the
+# long performance test) has a group of its own, so a push does not cancel it.
 concurrency:
-  group: build-${{ github.ref }}
+  group: build-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 env:
@@ -98,11 +100,19 @@ jobs:
           $log = Join-Path $env:RUNNER_TEMP "install.log"
           $p = Start-Process msiexec.exe -ArgumentList "/i `"$msi`" /qn /l*v `"$log`"" -Wait -PassThru
           if ($p.ExitCode -ne 0) { Get-Content $log -Tail 40; throw "Install failed (exit code $($p.ExitCode))" }
-          $apps = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall"
-          $entry = Get-ChildItem $apps | Get-ItemProperty | Where-Object { $_.DisplayName -eq "Family Vault" } | Select-Object -First 1
-          if (-not $entry) { throw "Family Vault is not in the list of installed apps" }
-          $exe = Join-Path $entry.InstallLocation "Family Vault.exe"
-          if (-not (Test-Path $exe)) { throw "The installed program is missing" }
+          # Windows Installer's own list of installed products (a per-user .msi is not in the
+          # registry's Uninstall key).
+          $installer = New-Object -ComObject WindowsInstaller.Installer
+          $found = $null
+          foreach ($prod in $installer.ProductsEx("", "", 7)) {
+            if ($prod.InstallProperty("ProductName") -eq "Family Vault") { $found = $prod }
+          }
+          if (-not $found) { throw "Family Vault is not in the list of installed apps" }
+          $where = @($found.InstallProperty("InstallLocation"), (Join-Path $env:LOCALAPPDATA "Family Vault"),
+            (Join-Path $env:LOCALAPPDATA "Programs\Family Vault"), (Join-Path $env:ProgramFiles "Family Vault"))
+          $exe = $where | Where-Object { $_ } | ForEach-Object { Join-Path $_ "Family Vault.exe" } | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $exe) { throw "The installed program is missing" }
+          "Installed for this user in: $(Split-Path $exe -Parent)"
           $menu = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs"
           $lnk = Get-ChildItem $menu -Recurse -Filter "Family Vault.lnk" -ErrorAction SilentlyContinue | Select-Object -First 1
           if (-not $lnk) { throw "No Start-menu entry" }
