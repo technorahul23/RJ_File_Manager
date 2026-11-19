@@ -30,6 +30,9 @@ Version numbers are `1.0.<GitHub run number>`.
 - **Faster plan:** the Review plan checked `name_2`, `name_3`… from the start for every file that
   would get the same name, which grew with the square of the number of files. It now remembers
   the next number per name (the same names as before; new test).
+- Sort status: whether Apply is running is read before the counts, so an Apply that ends
+  during the request no longer shows as finished with the counts from before it (made
+  `SortApiTest` fail now and then).
 - CI: installs the `.msi` silently, checks the Start-menu entry and runs the installed app's
   self-test, then uninstalls silently and checks the data is kept and "Start with Windows" removed.
 - Two Diagnostics lines: firstRunGuide (5), startWithWindows (4). Tests: `UninstallTest`,

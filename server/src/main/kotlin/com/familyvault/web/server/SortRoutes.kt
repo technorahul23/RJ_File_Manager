@@ -77,21 +77,25 @@ class SortApi(private val ctx: ServerContext) {
     }
 
     private fun status(): StatusDto {
+        // Whether a run or an Apply is going is read before the counts. Read after, an Apply that
+        // ended in between showed as finished with the counts from before its copies.
+        val finding = sorting.isFinding
+        val applying = sorting.isApplying
+        val applied = sorting.lastApplied
         val rows = plan()
         val c = sorting.counts(rows)
         val p = sorting.readProgress()
-        val applied = sorting.lastApplied
         val run = sorting.lastRun()
         return StatusDto(
             phase = sorting.phase.name,
-            running = sorting.isFinding,
+            running = finding,
             found = sorting.found,
             files = p?.files ?: 0,
             filesDone = p?.filesDone ?: 0,
             pagesTotal = p?.pagesTotal ?: 0,
             pagesDone = p?.pagesDone ?: 0,
             problem = sorting.problem,
-            applying = sorting.isApplying,
+            applying = applying,
             applyDone = sorting.applyDone,
             applyTotal = sorting.applyTotal,
             counts = CountsDto(c.byRules, c.byAi, c.byOwner, c.waiting, c.ready, c.done, c.notDocuments, c.grouped),
