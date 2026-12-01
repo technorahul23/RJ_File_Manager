@@ -5,6 +5,8 @@ duplicates. It runs only on your own PC and never uses the internet.
 
 Rules for working on this project: `CLAUDE.md`. What to build: `docs/SPEC.md`.
 
+Licence: MIT (`LICENSE`). Third-party parts: `THIRD_PARTY_NOTICES.md`. Security: `SECURITY.md`.
+
 ## Install
 
 1. On GitHub, open **Actions**, then the latest green **Build** run.

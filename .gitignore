@@ -8,3 +8,17 @@ web/dist/
 .idea/
 out/
 dist-installer/
+
+# Never commit secrets or real data
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.sqlite
+*.db
+local.properties
+AGENTS.md

@@ -49,7 +49,7 @@ building on it.
 - App data: `%LOCALAPPDATA%\FamilyVaultWeb`. **No folder is ever assumed:** the owner selects
   every folder to scan and the destination with "Select folder" (`docs/SPEC.md` §2).
 - Sorting copies by default (Move is an opt-in setting).
-- GitHub repository: `RJ_File_Manager` (private, owner's account `technorahul23`).
+- GitHub repository: `RJ_File_Manager` (public; owner account `technorahul23`).
 - Optional AI (off by default): a local model server on 127.0.0.1 for leftovers; an ONNX
   embedding model for grouping. The app never downloads a model.
 - Pin every dependency version. Upgrade one dependency per PR and say why.

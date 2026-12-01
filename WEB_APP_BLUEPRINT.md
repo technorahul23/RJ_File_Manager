@@ -8,7 +8,7 @@ What the app does:
 
 1. Reads every document (photos, PDF, Word, Excel, PowerPoint, old .doc/.xls/.ppt, text, CSV
    and more) and files each one into the right folder ("head"), such as
-   `Rahul/Tax/ITR/2025-26/`.
+   `Member/Tax/ITR/2025-26/`.
 2. Finds duplicates, including near-duplicates, with a similarity limit you set in %. It asks
    you before anything is removed. By default it keeps the **higher-resolution, bigger** copy
    and suggests removing the low-resolution or smaller copies.
