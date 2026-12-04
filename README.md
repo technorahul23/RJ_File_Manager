@@ -13,6 +13,12 @@ approval: removed files go to a Holding area first, with one-click undo.
 
 ## Install
 
+### Option A: Install with winget (Recommended)
+```powershell
+winget install technorahul23.RJFileManager
+```
+
+### Option B: Download MSI
 1. Open the [latest release](https://github.com/technorahul23/RJ_File_Manager/releases/latest)
    and download `RJ File Manager-1.0.<number>.msi`.
 2. Double-click it. It installs for your Windows user only, so it does not ask for an

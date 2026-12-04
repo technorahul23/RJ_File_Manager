@@ -1,0 +1,21 @@
+PackageIdentifier: technorahul23.RJFileManager
+PackageVersion: 1.0.1
+PackageLocale: en-US
+Publisher: technorahul23
+PublisherUrl: https://github.com/technorahul23
+PublisherSupportUrl: https://github.com/technorahul23/RJ_File_Manager/issues
+Author: technorahul23
+PackageName: RJ File Manager
+PackageUrl: https://github.com/technorahul23/RJ_File_Manager
+License: MIT
+LicenseUrl: https://github.com/technorahul23/RJ_File_Manager/blob/main/LICENSE
+ShortDescription: A local, offline Windows app that finds your files, reads pages (OCR), and sorts files securely.
+Description: A local, offline Windows app that finds your files, reads every page (English and Hindi OCR), sorts each file into the right folder and finds duplicates. It runs only on your own PC and never uses the internet.
+Tags:
+  - file-manager
+  - ocr
+  - offline
+  - local
+  - search
+ManifestType: defaultLocale
+ManifestVersion: 1.6.0
