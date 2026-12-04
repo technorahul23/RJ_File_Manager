@@ -14,7 +14,7 @@ approval: removed files go to a Holding area first, with one-click undo.
 ## Install
 
 1. Open the [latest release](https://github.com/technorahul23/RJ_File_Manager/releases/latest)
-   and download `RJ File Manager-1.0.<number>.msi`.
+   and download `RJ.File.Manager-1.0.<number>.msi`.
 2. Double-click it. It installs for your Windows user only, so it does not ask for an
    administrator password.
 3. If Windows shows "Windows protected your PC", click **More info**, then **Run anyway**.
