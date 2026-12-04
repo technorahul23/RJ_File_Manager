@@ -189,11 +189,11 @@ jobs:
 
   # Prompt 10: the performance test. 50,000 made-up files of mixed types (5 % exact copies),
   # timed through the app's own steps (list, read, sort, plan, duplicate hashes) with the Java
-  # memory capped at 1.5 GB. It takes a long time, so it runs on the main branch and when
+  # memory capped at 1.5 GB. It takes a long time, so it runs only when
   # started by hand (Actions > Build > Run workflow), not on every push. The numbers (counts,
   # times and memory only; no names) are on the run's summary page.
   performance:
-    if: github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && inputs.performance)
+    if: github.event_name == 'workflow_dispatch' && inputs.performance
     runs-on: windows-latest
     timeout-minutes: 240
     defaults:
