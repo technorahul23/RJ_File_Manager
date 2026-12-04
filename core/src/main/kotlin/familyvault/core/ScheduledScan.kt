@@ -126,7 +126,7 @@ class ScheduledScan(
 
     companion object {
         const val FLAG = "--scheduled-scan"
-        const val TASK_NAME = "Family Vault\\Daily scan"
+        const val TASK_NAME = "RJ File Manager\\Daily scan"
         const val DEFAULT_HOUR = 13
         /** Idle this long before it starts. */
         const val IDLE_MINUTES = 10
@@ -138,7 +138,7 @@ class ScheduledScan(
         const val NOT_CREATED = "NOT_CREATED"
         const val NOT_REMOVED = "NOT_REMOVED"
 
-        /** The installed app's own program ("Family Vault.exe"); null when run from Java directly (tests, a developer build). */
+        /** The installed app's own program ("RJ File Manager.exe"); null when run from Java directly (tests, a developer build). */
         fun installedExe(): File? {
             val cmd = ProcessHandle.current().info().command().orElse(null) ?: return null
             val f = File(cmd)
@@ -158,7 +158,7 @@ class ScheduledScan(
         fun taskXml(exe: File, hour: Int, today: LocalDate): String = """<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo>
-    <Description>Family Vault looks for new files and duplicates. It only makes a plan: nothing is moved until you say so.</Description>
+    <Description>RJ File Manager looks for new files and duplicates. It only makes a plan: nothing is moved until you say so.</Description>
   </RegistrationInfo>
   <Triggers>
     <CalendarTrigger>

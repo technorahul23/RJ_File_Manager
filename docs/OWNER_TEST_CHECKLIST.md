@@ -23,18 +23,18 @@ You need about one hour. Use **copies** of some of your files, not the originals
 
 4. Download the installer from the GitHub build (Actions › the newest green build ›
    "FamilyVault-1.0.<number>-installer") and unzip it.
-   *You should see:* one file, `Family Vault-1.0.<number>.msi`.
+   *You should see:* one file, `RJ File Manager-1.0.<number>.msi`.
 
 5. Double-click the `.msi` file. If Windows shows a blue "Windows protected your PC" box, click
    **More info**, then **Run anyway** (the installer is not signed yet). Follow the installer's
    buttons to the end.
    *You should see:* no error. Windows did not ask for an administrator password.
 
-6. Press the **Windows key**, type `Family Vault`.
-   *You should see:* "Family Vault" in the Start menu.
+6. Press the **Windows key**, type `RJ File Manager`.
+   *You should see:* "RJ File Manager" in the Start menu.
 
 7. Click it.
-   *You should see:* a small icon near the clock, and your web browser opens on the Family Vault
+   *You should see:* a small icon near the clock, and your web browser opens on the RJ File Manager
    **Home** page. The address starts with `127.0.0.1`.
 
 ## Part C. The first-run guide
@@ -99,40 +99,40 @@ You need about one hour. Use **copies** of some of your files, not the originals
 
 ## Part F. Settings
 
-23. Click **Settings**. Under **Start with Windows**, tick **Start Family Vault when I sign in to
+23. Click **Settings**. Under **Start with Windows**, tick **Start RJ File Manager when I sign in to
     Windows**.
     *You should see:* the tick stays.
 
 24. Restart the PC and sign in.
-    *You should see:* the Family Vault icon near the clock. **No** browser window opens by itself.
-    Double-click the icon: the browser opens Family Vault.
+    *You should see:* the RJ File Manager icon near the clock. **No** browser window opens by itself.
+    Double-click the icon: the browser opens RJ File Manager.
 
 25. In **Settings › Start with Windows**, untick the box.
-    *You should see:* the tick goes away. (After the next restart, Family Vault will not start by itself.)
+    *You should see:* the tick goes away. (After the next restart, RJ File Manager will not start by itself.)
 
-26. Close the browser tab. Right-click the Family Vault icon near the clock and click **Quit**.
-    Start Family Vault again from the Start menu.
+26. Close the browser tab. Right-click the RJ File Manager icon near the clock and click **Quit**.
+    Start RJ File Manager again from the Start menu.
     *You should see:* Home again, with your folders still chosen.
 
 ## Part G. Uninstall (keeps your data)
 
-27. Quit Family Vault (icon near the clock › **Quit**). Open Windows **Settings › Apps ›
-    Installed apps**, find **Family Vault**, click **…** › **Uninstall**, and confirm.
-    *You should see:* a window **Removing Family Vault** with the box **Remove my data** not
+27. Quit RJ File Manager (icon near the clock › **Quit**). Open Windows **Settings › Apps ›
+    Installed apps**, find **RJ File Manager**, click **…** › **Uninstall**, and confirm.
+    *You should see:* a window **Removing RJ File Manager** with the box **Remove my data** not
     ticked. Leave it unticked and click **OK**.
 
 28. When it has finished, check `Vault test` and `Vault sorted`.
     *You should see:* all your files are still there.
 
-29. Install Family Vault again (steps 5 to 7).
+29. Install RJ File Manager again (steps 5 to 7).
     *You should see:* Home with your folders, your person and your passphrase still set.
     Nothing was lost.
 
 ## Part H. The report
 
-30. In Family Vault, go to **Settings › Diagnostics**.
+30. In RJ File Manager, go to **Settings › Diagnostics**.
     *You should see:* "N of N checks passed" (all green).
 
 31. Click **Save report**, pick the Desktop, and send the saved file
-    `Family Vault diagnostics <date>.txt` together with your notes from the steps above.
+    `RJ File Manager diagnostics <date>.txt` together with your notes from the steps above.
     The report holds counts only: no file names, folders or document text.

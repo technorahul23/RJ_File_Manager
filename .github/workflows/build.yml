@@ -64,7 +64,7 @@ jobs:
 
       - name: Self-test the packaged app
         run: |
-          $exe = "app/build/jpackage/Family Vault/Family Vault.exe"
+          $exe = "app/build/jpackage/RJ File Manager/RJ File Manager.exe"
           $report = Join-Path $env:RUNNER_TEMP "self-test.txt"
           $p = Start-Process -FilePath $exe -ArgumentList "--self-test", "--report=$report" -Wait -PassThru
           if (Test-Path $report) { Get-Content $report }
@@ -105,16 +105,16 @@ jobs:
           $installer = New-Object -ComObject WindowsInstaller.Installer
           $found = $null
           foreach ($prod in $installer.ProductsEx("", "", 7)) {
-            if ($prod.InstallProperty("ProductName") -eq "Family Vault") { $found = $prod }
+            if ($prod.InstallProperty("ProductName") -eq "RJ File Manager") { $found = $prod }
           }
-          if (-not $found) { throw "Family Vault is not in the list of installed apps" }
-          $where = @($found.InstallProperty("InstallLocation"), (Join-Path $env:LOCALAPPDATA "Family Vault"),
-            (Join-Path $env:LOCALAPPDATA "Programs\Family Vault"), (Join-Path $env:ProgramFiles "Family Vault"))
-          $exe = $where | Where-Object { $_ } | ForEach-Object { Join-Path $_ "Family Vault.exe" } | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $found) { throw "RJ File Manager is not in the list of installed apps" }
+          $where = @($found.InstallProperty("InstallLocation"), (Join-Path $env:LOCALAPPDATA "RJ File Manager"),
+            (Join-Path $env:LOCALAPPDATA "Programs\RJ File Manager"), (Join-Path $env:ProgramFiles "RJ File Manager"))
+          $exe = $where | Where-Object { $_ } | ForEach-Object { Join-Path $_ "RJ File Manager.exe" } | Where-Object { Test-Path $_ } | Select-Object -First 1
           if (-not $exe) { throw "The installed program is missing" }
           "Installed for this user in: $(Split-Path $exe -Parent)"
           $menu = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs"
-          $lnk = Get-ChildItem $menu -Recurse -Filter "Family Vault.lnk" -ErrorAction SilentlyContinue | Select-Object -First 1
+          $lnk = Get-ChildItem $menu -Recurse -Filter "RJ File Manager.lnk" -ErrorAction SilentlyContinue | Select-Object -First 1
           if (-not $lnk) { throw "No Start-menu entry" }
           "Start-menu entry: $($lnk.Directory.Name)\$($lnk.Name)"
           $report = Join-Path $env:RUNNER_TEMP "installed-self-test.txt"
@@ -125,13 +125,13 @@ jobs:
           New-Item -ItemType Directory -Force (Join-Path $data "settings") | Out-Null
           Set-Content (Join-Path $data "settings\ci-marker.txt") "made up by the build"
           $run = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
-          New-ItemProperty -Path $run -Name "Family Vault" -Value "`"$exe`" --background" -Force | Out-Null
+          New-ItemProperty -Path $run -Name "RJ File Manager" -Value "`"$exe`" --background" -Force | Out-Null
           $log2 = Join-Path $env:RUNNER_TEMP "uninstall.log"
           $p = Start-Process msiexec.exe -ArgumentList "/x `"$msi`" /qn /l*v `"$log2`"" -Wait -PassThru
           if ($p.ExitCode -ne 0) { Get-Content $log2 -Tail 40; throw "Uninstall failed (exit code $($p.ExitCode))" }
           if (Test-Path $exe) { throw "The program is still there after the uninstall" }
           if (-not (Test-Path (Join-Path $data "settings\ci-marker.txt"))) { throw "The uninstall removed the owner's data" }
-          $left = (Get-ItemProperty -Path $run -ErrorAction SilentlyContinue).PSObject.Properties.Name -contains "Family Vault"
+          $left = (Get-ItemProperty -Path $run -ErrorAction SilentlyContinue).PSObject.Properties.Name -contains "RJ File Manager"
           if ($left) { throw "Start with Windows was not removed" }
           if (-not (Select-String -Path $log2 -Pattern "FvQuietCleanup" -Quiet)) { throw "The uninstall step did not run" }
           "Uninstall: program removed, data kept, Start with Windows removed"
@@ -145,7 +145,7 @@ jobs:
         continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
-          name: FamilyVault-1.0.${{ github.run_number }}-installer
+          name: RJFileManager-1.0.${{ github.run_number }}-installer
           path: app/build/installer/*.msi
           if-no-files-found: error
           # The installer is already compressed; kept 7 days to stay well inside the
@@ -163,6 +163,29 @@ jobs:
             */build/reports/tests/
             */build/test-results/
           retention-days: 3
+
+  # Publishes the installer as a GitHub Release when a version tag (v1.0.0, ...) is pushed,
+  # so people download it from the Releases page and the downloads are counted.
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download the installer built above
+        uses: actions/download-artifact@v4
+        with:
+          pattern: RJFileManager-*-installer
+          path: installer
+          merge-multiple: true
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -la installer
+          gh release create "${{ github.ref_name }}" installer/*.msi             --repo "${{ github.repository }}" --title "RJ File Manager ${{ github.ref_name }}"             --generate-notes --notes "Windows installer (per-user, no administrator password). The installer is not code-signed yet: Windows may show 'Windows protected your PC'. Choose More info, then Run anyway."
 
   # Prompt 10: the performance test. 50,000 made-up files of mixed types (5 % exact copies),
   # timed through the app's own steps (list, read, sort, plan, duplicate hashes) with the Java

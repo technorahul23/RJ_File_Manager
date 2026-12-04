@@ -1,4 +1,4 @@
-# Reuse map: Family Vault (Android) → Family Vault for Windows
+# Reuse map: Family Vault (Android) → RJ File Manager
 
 Every Kotlin file in `..\family-vault\vault\src\main\java\com\familyvault\app\`, checked
 import by import on 15 Nov 2026.

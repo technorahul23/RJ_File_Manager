@@ -122,7 +122,7 @@ class RecoveryService(
         else {
             // Keys made since the last change get their recovery wrap first.
             ring.rewrapAll()
-            val target = freeName(folder, "Family Vault backup ${SimpleDateFormat("yyyy-MM-dd HHmm", Locale.US).format(Date(now()))}")
+            val target = freeName(folder, "RJ File Manager backup ${SimpleDateFormat("yyyy-MM-dd HHmm", Locale.US).format(Date(now()))}")
             try {
                 val made = VaultBackup(dataDir, ring).write(target, passphrase)
                 settings.lastBackupAt = made.createdAt

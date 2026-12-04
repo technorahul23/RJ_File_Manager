@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Family Vault's installer (Prompt 10). Copied from OpenJDK 21's jpackage file
+  RJ File Manager's installer (Prompt 10). Copied from OpenJDK 21's jpackage file
   src/jdk.jpackage/windows/classes/jdk/jpackage/internal/resources/main.wxs (GPL v2 with the
   Classpath Exception; only used to build the installer, not shipped as code). Changes, all
-  marked "Family Vault": the uninstall step below. jpackage takes this file in place of its own
+  marked "RJ File Manager": the uninstall step below. jpackage takes this file in place of its own
   through "resource-dir" (app/build.gradle.kts).
 -->
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi"
@@ -110,7 +110,7 @@
     <UIRef Id="JpUI"/>
 
     <!--
-      Family Vault: when the app is removed (not when a newer version replaces it), the app runs
+      RJ File Manager: when the app is removed (not when a newer version replaces it), the app runs
       once more with "uninstall" before its files go. It removes "Start with Windows" and the
       daily-scan task, and asks about the data: kept unless the owner ticks "Remove my data".
       A silent uninstall (no window) only removes the two entries and keeps the data.
@@ -145,7 +145,7 @@
       <Custom Action="JpDisallowDowngrade" After="JpFindRelatedProducts">JP_DOWNGRADABLE_FOUND</Custom>
       <?endif?>
       <RemoveExistingProducts Before="CostInitialize"/>
-      <!-- Family Vault: see FvAskAboutData above. UILevel 2 is a silent uninstall. -->
+      <!-- RJ File Manager: see FvAskAboutData above. UILevel 2 is a silent uninstall. -->
       <Custom Action="FvAskAboutData" Before="RemoveFiles">REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE AND UILevel &gt; 2</Custom>
       <Custom Action="FvQuietCleanup" Before="RemoveFiles">REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE AND UILevel &lt;= 2</Custom>
       <Custom Action="JpFindRelatedProducts" After="FindRelatedProducts"/>

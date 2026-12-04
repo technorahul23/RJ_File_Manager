@@ -10,7 +10,7 @@ import java.nio.file.Files
 
 /**
  * "Start with Windows" (Prompt 10). Off until the owner switches it on in Settings. On means one
- * value, "Family Vault", under this Windows user's
+ * value, "RJ File Manager", under this Windows user's
  * `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run`. It starts the installed
  * app with [FLAG]: the tray icon only, no browser window. No raised rights, no other user.
  * The uninstaller removes the value ([removeAny]).
@@ -75,7 +75,7 @@ class StartWithWindows(
 
     companion object {
         const val FLAG = "--background"
-        const val VALUE_NAME = "Family Vault"
+        const val VALUE_NAME = "RJ File Manager"
         const val RUN_KEY = "Software\\Microsoft\\Windows\\CurrentVersion\\Run"
         const val NOT_CHANGED = "NOT_CHANGED"
 
@@ -94,7 +94,7 @@ class StartWithWindows(
         fun check(): SelfTest = selfTest("startWithWindows") {
             val dir = Files.createTempDirectory("fv-diag-startup").toFile()
             try {
-                val exe = File(dir, "Family Vault.exe").apply { writeText("stand-in") }
+                val exe = File(dir, "RJ File Manager.exe").apply { writeText("stand-in") }
                 val reg = FakeRegistry()
                 val startup = StartWithWindows({ exe }, reg)
                 var passed = 0

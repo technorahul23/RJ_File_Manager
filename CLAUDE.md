@@ -1,4 +1,4 @@
-# Family Vault for Windows: rules for Claude Code
+# RJ File Manager: rules for Claude Code
 
 A local web app for Windows. It finds the owner's files, reads every page, sorts each file into
 the right folder ("head"), and finds duplicates with a similarity limit the owner sets. It is

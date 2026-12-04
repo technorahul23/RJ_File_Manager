@@ -1,4 +1,4 @@
-# Spec · Family Vault for Windows
+# Spec · RJ File Manager
 
 Written 15 Nov 2026 from the Android app's `docs/PHASE1_SPEC.md` (decisions of 2–4 Nov 2026)
 and `WEB_APP_BLUEPRINT.md`. `CLAUDE.md` rules win if anything here seems to clash.

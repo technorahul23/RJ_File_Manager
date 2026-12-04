@@ -1,27 +1,42 @@
-# Family Vault for Windows
+# RJ File Manager
 
-Finds your files, reads every page, sorts each file into the right folder and finds
-duplicates. It runs only on your own PC and never uses the internet.
+[![Build](https://github.com/technorahul23/RJ_File_Manager/actions/workflows/build.yml/badge.svg)](https://github.com/technorahul23/RJ_File_Manager/actions/workflows/build.yml)
+[![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
+[![Latest release](https://img.shields.io/github/v/release/technorahul23/RJ_File_Manager)](https://github.com/technorahul23/RJ_File_Manager/releases/latest)
 
-Rules for working on this project: `CLAUDE.md`. What to build: `docs/SPEC.md`.
+A local, offline Windows app that finds your files, reads every page (English and Hindi OCR),
+sorts each file into the right folder and finds duplicates, including near-duplicates.
+It runs only on your own PC and never uses the internet. Nothing is deleted without your
+approval: removed files go to a Holding area first, with one-click undo.
 
-Licence: MIT (`LICENSE`). Third-party parts: `THIRD_PARTY_NOTICES.md`. Security: `SECURITY.md`.
+> Formerly called "Family Vault for Windows".
 
 ## Install
 
-1. On GitHub, open **Actions**, then the latest green **Build** run.
-2. Under **Artifacts**, download `FamilyVault-1.0.<number>-installer` and unzip it.
-3. Double-click `Family Vault-1.0.<number>.exe`. It installs for your Windows user only,
-   so it does not ask for an administrator password.
-4. If Windows shows "Windows protected your PC", click **More info**, then **Run anyway**.
-   (The installer is not signed yet.)
+1. Open the [latest release](https://github.com/technorahul23/RJ_File_Manager/releases/latest)
+   and download `RJ File Manager-1.0.<number>.msi`.
+2. Double-click it. It installs for your Windows user only, so it does not ask for an
+   administrator password.
+3. If Windows shows "Windows protected your PC", click **More info**, then **Run anyway**.
+   (The installer is not code-signed yet; the source and the build are public so you can check
+   them, see "Build it yourself".)
 
 ## Open
 
-- Start menu › **Family Vault**, or the desktop shortcut.
+- Start menu › **RJ File Manager**, or the desktop shortcut.
 - Your browser opens at `http://127.0.0.1:…` with the Home page.
 - The app keeps running with an icon next to the clock (you may need to click the **^**
   arrow to see it). Click it for **Open** or **Quit**.
+
+## Why you can trust it
+
+- **Strict offline.** The server listens on 127.0.0.1 only; a CI step proves the app makes no
+  outbound connection.
+- **Local protection.** Every request carries a session token and the app rejects other hosts.
+- **Your data stays yours.** Locked with Windows DPAPI plus a recovery passphrase. Logs and
+  reports never contain document text, account numbers, passwords or file paths.
+
+See `SECURITY.md` and `docs/SECURITY_REVIEW.md`.
 
 ## Build it yourself
 
@@ -32,3 +47,11 @@ Needs JDK 21 (with `jpackage`) and Node.js 22.
 ```
 
 The installer additionally needs WiX 3.14 on the PATH: `./gradlew :app:packageInstaller`.
+
+## Contributing
+
+Issues and pull requests are welcome: see `CONTRIBUTING.md` and `CODE_OF_CONDUCT.md`. Look for
+issues labelled `good first issue`. Rules for working on the code: `CLAUDE.md`. What to build:
+`docs/SPEC.md`.
+
+Licence: MIT (`LICENSE`). Third-party parts: `THIRD_PARTY_NOTICES.md`.

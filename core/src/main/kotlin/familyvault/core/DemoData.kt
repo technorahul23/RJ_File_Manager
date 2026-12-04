@@ -21,7 +21,7 @@ object DemoData {
     /** Writes the made-up files under [root]/Files. Returns where everything is. */
     fun write(root: File): Layout {
         root.mkdirs()
-        File(root, MARKER).writeText("Made-up files for the Family Vault demo. Nothing here is real.\n", Charsets.UTF_8)
+        File(root, MARKER).writeText("Made-up files for the RJ File Manager demo. Nothing here is real.\n", Charsets.UTF_8)
         val files = File(root, "Files")
         val downloads = File(files, "Downloads")
         val desktop = File(files, "Desktop")

@@ -47,7 +47,7 @@ val offlineTest by tasks.registering(Test::class) {
 // Windows packaging with jpackage (needs a full JDK 21 with jpackage, and WiX 3 for the .exe).
 // ---------------------------------------------------------------------------------------------
 
-val appName = "Family Vault"
+val appName = "RJ File Manager"
 val appVersion = project.version.toString()
 val jpackageDir = layout.buildDirectory.dir("jpackage")
 val launcher = javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(21)) }
@@ -100,7 +100,7 @@ val slimOnnxRuntime by tasks.registering {
 
 val packageAppImage by tasks.registering(Exec::class) {
     group = "distribution"
-    description = "Builds the app folder with its own Java runtime (build/jpackage/Family Vault)."
+    description = "Builds the app folder with its own Java runtime (build/jpackage/RJ File Manager)."
     dependsOn(tasks.named("installDist"), slimOnnxRuntime)
     val input = layout.buildDirectory.dir("install/app/lib")
     inputs.dir(input)
@@ -124,7 +124,7 @@ val packageAppImage by tasks.registering(Exec::class) {
 }
 
 /**
- * Prompt 10: the Windows installer is an .msi. Start-menu entry ("Family Vault" group) and a
+ * Prompt 10: the Windows installer is an .msi. Start-menu entry ("RJ File Manager" group) and a
  * desktop shortcut; installed for this Windows user only (no administrator needed). The
  * installer file is jpackage's own with one addition (src/packaging/windows/main.wxs): when the
  * app is removed, it asks whether to remove the owner's data, which is kept unless ticked.

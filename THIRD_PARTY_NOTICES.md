@@ -1,6 +1,6 @@
 # Third-party notices
 
-Family Vault for Windows includes the work of others. Exact versions are pinned in
+RJ File Manager includes the work of others. Exact versions are pinned in
 `gradle/libs.versions.toml`. None of these parts connects to the internet in this app.
 
 The licence names below are as each project states them. They were written down while adding
@@ -18,7 +18,7 @@ outside the family.
 
 | What | From | Licence |
 |---|---|---|
-| `app/src/packaging/windows/main.wxs` (the installer's WiX file, with Family Vault's uninstall step added) | OpenJDK 21 `jpackage`, `src/jdk.jpackage/windows/classes/jdk/jpackage/internal/resources/main.wxs`, fetched 18 Nov 2026 | GPL v2 with the Classpath Exception. Used only to build the installer. |
+| `app/src/packaging/windows/main.wxs` (the installer's WiX file, with RJ File Manager's uninstall step added) | OpenJDK 21 `jpackage`, `src/jdk.jpackage/windows/classes/jdk/jpackage/internal/resources/main.wxs`, fetched 18 Nov 2026 | GPL v2 with the Classpath Exception. Used only to build the installer. |
 
 ## Library added for grouping (Prompt 6)
 
@@ -66,6 +66,6 @@ outside the family.
 | JNA | Windows key protection (DPAPI); Tesseract | Apache License 2.0 / LGPL 2.1 |
 | React, Vite, TypeScript | The screens | MIT (React, Vite); Apache License 2.0 (TypeScript) |
 
-The code copied from the Family Vault phone app is the owner's own. When the Money module and
+The code copied from the RJ File Manager phone app is the owner's own. When the Money module and
 the icons are brought over, their credits (casparser, MIT; Material Icons, Apache License 2.0)
 come with them.

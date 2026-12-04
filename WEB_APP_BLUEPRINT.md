@@ -1,4 +1,4 @@
-# Blueprint: "Family Vault for Windows" (local web app)
+# Blueprint: "RJ File Manager" (local web app)
 
 A set of prompts to give **Claude Fable 5.2** (in Claude Code) to build a Windows app that
 runs in the browser, does the same job as the Family Vault Android app, and reuses as much of
@@ -202,7 +202,7 @@ Copy everything inside each grey block.
 Kept here for the record. Its output is `CLAUDE.md`, `docs/REUSE_MAP.md` and `docs/SPEC.md`.
 
 ```text
-You are starting a new project in this folder: "Family Vault for Windows", a local web app.
+You are starting a new project in this folder: "RJ File Manager", a local web app.
 The older Android app "Family Vault" is in the added folder ..\family-vault. Read its
 CLAUDE.md, docs/HANDOFF.md, docs/PHASE1_SPEC.md and docs/SECURITY_REVIEW.md first.
 Only read files in ..\family-vault; never edit, commit or push anything there.
