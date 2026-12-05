@@ -4,6 +4,10 @@ Version numbers are `1.0.<GitHub run number>`.
 
 ## Unreleased
 
+- Documented the clean-machine Windows setup, automatic npm installation, test reports,
+  offline-proof tasks, web-only checks, and installer prerequisites in the README and
+  contributor guide.
+
 ### Release ready — installer and performance (Prompt 10)
 - **Installer is now an `.msi`** (was `.exe`), with its own Java, for this Windows user only.
   Start-menu entry "Family Vault" and a desktop shortcut. English and Hindi text recognition
