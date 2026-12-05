@@ -40,13 +40,24 @@ See `SECURITY.md` and `docs/SECURITY_REVIEW.md`.
 
 ## Build it yourself
 
-Needs JDK 21 (with `jpackage`) and Node.js 22.
+On Windows, install Git, JDK 21 (Temurin or another full JDK that includes
+`jpackage`), and Node.js 22. Then run these commands in PowerShell:
 
-```bash
-./gradlew build proveOffline
+```powershell
+git clone https://github.com/technorahul23/RJ_File_Manager.git
+cd RJ_File_Manager
+.\gradlew.bat build proveOffline
 ```
 
-The installer additionally needs WiX 3.14 on the PATH: `./gradlew :app:packageInstaller`.
+The first build downloads Gradle, Maven and npm dependencies. Gradle runs
+`npm ci` and the web build automatically; a separate `npm install` is not
+needed. `build` compiles the app and runs its unit tests, while `proveOffline`
+checks the dependency/source deny-lists and runs the offline integration test.
+See [CONTRIBUTING.md](CONTRIBUTING.md#set-up-and-run-the-checks) for individual
+test commands, report locations, and installer packaging.
+
+The installer additionally needs WiX 3.14 (`candle.exe` and `light.exe`) on the
+PATH: `.\gradlew.bat :app:packageInstaller`.
 
 ## Contributing
 
