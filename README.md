@@ -46,8 +46,7 @@ See `SECURITY.md` and `docs/SECURITY_REVIEW.md`.
 
 ## Build it yourself
 
-On Windows, install Git, JDK 21 (Temurin or another full JDK that includes
-`jpackage`), and Node.js 22. Then run these commands in PowerShell:
+On Windows, install Git, JDK 21 (Temurin or another full JDK that includes `jpackage`), and Node.js 22. If you use WinGet, see [CONTRIBUTING.md](CONTRIBUTING.md#install-with-winget-windows) for installation commands and tool verification. After installation, open a new PowerShell window so the updated PATH is available. Then run these commands:
 
 ```powershell
 git clone https://github.com/technorahul23/RJ_File_Manager.git
