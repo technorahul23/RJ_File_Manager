@@ -22,10 +22,31 @@ The supported build environment is Windows. Install:
 - Node.js 22 and npm;
 - for the MSI installer only, WiX 3.14 with `candle.exe` and `light.exe` on `PATH`.
 
+### Install with WinGet (Windows)
+
+If WinGet is available, install the required tools from PowerShell:
+
+```powershell
+winget install --id Git.Git --exact
+winget install --id EclipseAdoptium.Temurin.21.JDK --exact
+winget install --id OpenJS.NodeJS.22 --exact
+```
+
+Accept any installer prompts and allow each installation to finish.
+
+After installation, close existing PowerShell terminals and restart
+VS Code if it was already open. Open a new PowerShell terminal so
+the updated PATH is available.
+
+If a command is still not recognized, check that the software
+was installed and that its executable directory is on PATH.
+
 Check the tools from a new PowerShell window:
 
 ```powershell
+git --version
 java -version
+javac --version
 jpackage --version
 node --version
 npm --version
